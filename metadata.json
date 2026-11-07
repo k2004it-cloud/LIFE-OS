@@ -1,0 +1,6 @@
+{
+  "name": "LifeOS - Smart Productivity & Life Management Dashboard",
+  "description": "An all-in-one smart life operating system dashboard by NextMind with tasks, calendar, habits, finance, goals, and AI assistant.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
