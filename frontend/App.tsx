@@ -52,6 +52,7 @@ export default function App() {
   const [authUser, setAuthUser] = useState<AuthUser | null>(null);
   const [isAuthReady, setIsAuthReady] = useState(false);
   const [isLoadingState, setIsLoadingState] = useState(false);
+  const [isOnline, setIsOnline] = useState(() => typeof navigator === 'undefined' || navigator.onLine);
   const [persistenceError, setPersistenceError] = useState('');
   const [currentTab, setCurrentTab] = useState<NavItem>('Dashboard');
   const [tasks, setTasks] = useState<Task[]>([]);
@@ -69,6 +70,16 @@ export default function App() {
   const [activeReminderTask, setActiveReminderTask] = useState<Task | null>(null);
   const audioContextRef = useRef<AudioContext | null>(null);
   const alertedTaskIdsRef = useRef(new Set<string>());
+
+  useEffect(() => {
+    const updateOnlineStatus = () => setIsOnline(navigator.onLine);
+    window.addEventListener('online', updateOnlineStatus);
+    window.addEventListener('offline', updateOnlineStatus);
+    return () => {
+      window.removeEventListener('online', updateOnlineStatus);
+      window.removeEventListener('offline', updateOnlineStatus);
+    };
+  }, []);
 
   const resetWorkspace = () => {
     setTasks([]);
@@ -131,14 +142,14 @@ export default function App() {
   }, [authToken]);
 
   useEffect(() => {
-    if (!authToken || isLoadingState) return;
+    if (!authToken || isLoadingState || !isOnline) return;
     const timeout = window.setTimeout(() => {
       void saveState(authToken, { tasks, events, habits, goals, finance, profile })
         .then(() => setPersistenceError(''))
         .catch((error: unknown) => setPersistenceError(error instanceof Error ? error.message : 'Unable to save changes.'));
     }, 300);
     return () => window.clearTimeout(timeout);
-  }, [authToken, isLoadingState, tasks, events, habits, goals, finance, profile]);
+  }, [authToken, isLoadingState, isOnline, tasks, events, habits, goals, finance, profile]);
 
   useEffect(() => {
     const checkUrgentReminders = () => {
@@ -324,11 +335,6 @@ export default function App() {
         onRegister={handleRegister}
       />
       <InstallPwaButton />
-      {isLoadingState && authToken && (
-        <div className="fixed left-1/2 top-4 z-[80] -translate-x-1/2 rounded-full bg-slate-900 px-4 py-2 text-xs font-bold text-white shadow-xl" role="status">
-          Loading your workspace...
-        </div>
-      )}
       {persistenceError && (
         <div className="fixed bottom-16 left-1/2 z-[80] -translate-x-1/2 rounded-xl bg-rose-600 px-4 py-2 text-xs font-bold text-white shadow-xl" role="alert">
           {persistenceError}
@@ -357,6 +363,8 @@ export default function App() {
         profile={profile}
         userName={authUser?.name ?? 'LifeOS user'}
         onUpdateProfile={handleUpdateProfile}
+        isDashboardLoading={!isAuthReady || (Boolean(authToken) && isLoadingState)}
+        isOnline={isOnline}
       />
 
       {activeReminderTask && (
@@ -410,7 +418,10 @@ export default function App() {
         isOpen={isPremiumOpen}
         onClose={() => setIsPremiumOpen(false)}
         userName={authUser?.name}
-        onLogout={handleLogout}
+        onLogout={() => {
+          setIsPremiumOpen(false);
+          handleLogout();
+        }}
       />
 
       <ViewAllModal
