@@ -2,6 +2,7 @@
 
 :root {
   font-family: 'Inter', sans-serif;
+  font-size: 16px;
   color: #e7efff;
   background: #060c1d;
   font-synthesis: none;
@@ -43,6 +44,8 @@ button:focus-visible {
   --panel-border: rgba(76, 115, 190, 0.48);
   --muted: #91a1c4;
   --cyan: #14c9ff;
+  display: flex;
+  flex-direction: column;
   min-width: 0;
   min-height: 100vh;
   padding: 0 14px 16px;
@@ -54,7 +57,7 @@ button:focus-visible {
   background-size: cover;
   background-repeat: no-repeat;
   background-attachment: fixed;
-  font-size: 11px;
+  font-size: 16px;
 }
 
 .lifeos-header {
@@ -166,6 +169,7 @@ button:focus-visible {
 
 .lifeos-workspace {
   width: min(1600px, 100%);
+  flex: 1;
   margin: 0 auto;
   display: grid;
   grid-template-columns: 190px minmax(0, 1fr);
@@ -252,7 +256,7 @@ button:focus-visible {
 }
 
 .panel-heading {
-  min-height: 23px;
+  min-height: 32px;
   padding: 4px 8px;
   display: flex;
   align-items: center;
@@ -266,7 +270,7 @@ button:focus-visible {
   overflow: hidden;
   margin: 0;
   color: #f1f5ff;
-  font: 600 11px/1.2 'Outfit', sans-serif;
+  font: 600 16px/1.2 'Outfit', sans-serif;
   letter-spacing: -0.1px;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -277,7 +281,7 @@ button:focus-visible {
 }
 
 .panel-content {
-  height: calc(100% - 23px);
+  height: calc(100% - 32px);
   min-height: 0;
   padding: 8px;
 }
@@ -379,14 +383,14 @@ button:focus-visible {
   position: absolute;
   top: -4px;
   right: -4px;
-  min-width: 13px;
-  height: 13px;
+  min-width: 18px;
+  height: 18px;
   display: grid;
   place-items: center;
   border-radius: 50%;
   color: #fff;
   background: #ed3b66;
-  font-size: 7px;
+  font-size: 14px;
   font-style: normal;
 }
 .overview-actions > button.overview-avatar {
@@ -476,7 +480,7 @@ button:focus-visible {
 
 .sunset-banner div,
 .sunset-banner button { position: relative; z-index: 1; }
-.sunset-banner strong { display: block; font: 600 10px 'Outfit', sans-serif; }
+.sunset-banner strong { display: block; font: 600 14px 'Outfit', sans-serif; }
 .sunset-banner span { display: block; margin-top: 3px; color: #dae7ff; font-size: 8px; }
 .sunset-banner button { border: 0; color: #fff; background: transparent; cursor: pointer; }
 
@@ -584,7 +588,7 @@ button:focus-visible {
 }
 
 .urgent-reminder-copy { min-width: 0; flex: 1; display: grid; gap: 4px; }
-.urgent-reminder-copy strong { color: #ff9999; font-size: 11px; }
+.urgent-reminder-copy strong { color: #ff9999; font-size: 14px; }
 .urgent-reminder-copy span { overflow: hidden; color: #e8eefb; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
 .urgent-reminder-toast button { padding: 7px 9px; border: 1px solid rgba(65, 156, 255, 0.48); border-radius: 6px; color: #fff; background: #0878ed; font-size: 9px; font-weight: 600; cursor: pointer; }
 .urgent-reminder-toast button.urgent-reminder-dismiss { border-color: rgba(151, 169, 200, 0.3); color: #bcc9df; background: transparent; }
@@ -681,11 +685,11 @@ button:focus-visible {
 .goals-callout > span { width: 38px; height: 38px; display: grid; place-items: center; border-radius: 50%; color: #70dcff; background: radial-gradient(circle, #1744ac, #101b61); box-shadow: 0 0 12px rgba(50, 93, 255, 0.45); }
 .goals-callout div { display: grid; gap: 1px; }
 .goals-callout b { color: #e7efff; font-size: 10px; }
-.goals-callout strong { color: #21bcff; font: 600 11px 'Outfit', sans-serif; }
+.goals-callout strong { color: #21bcff; font: 600 14px 'Outfit', sans-serif; }
 .goal-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
 .goal-card { min-width: 0; min-height: 63px; display: grid; align-content: start; gap: 3px; padding: 6px; border: 1px solid rgba(83, 106, 156, 0.28); border-radius: 6px; color: #e3eaf8; background: linear-gradient(135deg, rgba(31, 46, 88, 0.62), rgba(13, 19, 41, 0.68)); text-align: left; cursor: pointer; }
 .goal-card b { overflow: hidden; font-size: 8px; text-overflow: ellipsis; white-space: nowrap; }
-.goal-card strong { font: 700 12px 'Outfit', sans-serif; }
+.goal-card strong { font: 700 14px 'Outfit', sans-serif; }
 .goal-card small { overflow: hidden; color: #8d9bb8; font-size: 6px; text-overflow: ellipsis; white-space: nowrap; }
 .goal-card:nth-child(2) strong { color: #6de6a8; }.goal-card:nth-child(3) strong { color: #ffb44c; }
 .goal-track { height: 4px; overflow: hidden; border-radius: 4px; background: #263453; }
@@ -701,7 +705,7 @@ button:focus-visible {
 .time-breakdown { display: grid; gap: 4px; padding-top: 5px; border-top: 1px solid rgba(81, 103, 148, 0.23); }
 .time-breakdown b { margin-bottom: 1px; color: #cfd9ec; font-size: 8px; }
 .time-breakdown span { display: flex; align-items: center; gap: 5px; color: #a6b3cd; font-size: 7px; }
-.time-breakdown strong { margin-left: auto; color: #d9e3f5; font-size: 7px; }
+.time-breakdown strong { margin-left: auto; color: #d9e3f5; font-size: 14px; }
 
 .report-tabs { display: flex; gap: 3px; margin-bottom: 4px; }
 .report-tabs button { padding: 2px 5px; font-size: 7px; }
@@ -794,7 +798,7 @@ button:focus-visible {
 
 .selected-page {
   width: min(1600px, 100%);
-  min-height: calc(100vh - 132px);
+  min-height: calc(100vh - 190px);
   margin: 0 auto;
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));
@@ -853,7 +857,7 @@ button:focus-visible {
 .page-habit-card small, .page-goal-card small, .page-add-goal small { color: #93a3c2; font-size: 9px; }
 .page-habit-card .goal-track, .page-goal-card .goal-track { width: 100%; }
 .page-goal-card { justify-items: start; align-content: start; }
-.page-goal-card > strong { color: #6de6a8; font: 600 13px 'Outfit', sans-serif; }
+.page-goal-card > strong { color: #6de6a8; font: 600 14px 'Outfit', sans-serif; }
 .goals-callout-icon { width: 42px; height: 42px; display: grid; place-items: center; border-radius: 50%; color: #73ddff; background: radial-gradient(circle, #1744ac, #101b61); }
 .page-add-goal { border-style: dashed; color: #8ebeff; background: rgba(13, 25, 50, 0.55); cursor: pointer; }
 .page-finance { display: grid; grid-template-columns: 220px 1fr; align-items: center; gap: 24px; min-height: 175px; }
@@ -893,6 +897,23 @@ button:focus-visible {
 .page-help-grid b { color: #e4ecfc; font-size: 10px; }
 .page-help-grid small { grid-column: 2; font-size: 9px; }
 
+.lifeos-footer {
+  width: min(1600px, 100%);
+  flex: 0 0 auto;
+  margin: 20px auto 0;
+  padding: 14px 8px 4px;
+  border-top: 1px solid rgba(76, 115, 190, 0.35);
+  color: #aab8d5;
+  font-size: 14px;
+  line-height: 1.4;
+  text-align: center;
+}
+
+.lifeos-footer span {
+  color: #e6efff;
+  font-weight: 600;
+}
+
 @media (min-width: 1450px) {
   .lifeos-app { padding-right: 22px; padding-left: 22px; }
   .dashboard-grid { gap: 10px; }
@@ -916,7 +937,7 @@ button:focus-visible {
   .lifeos-header { min-height: 70px; grid-template-columns: 1fr; justify-items: center; gap: 7px; padding: 8px; }
   .brand-mark { width: 38px; height: 38px; }
   .brand-copy strong { font-size: 24px; }
-  .brand-copy small { font-size: 8px; }
+  .brand-copy small { font-size: 14px; white-space: normal; }
   .header-actions { width: 100%; justify-content: space-around; gap: 4px; }
   .header-actions button { min-width: 56px; }
   .header-actions svg { width: 19px; height: 19px; }
@@ -931,6 +952,7 @@ button:focus-visible {
   .agenda-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .agenda-heading, .agenda-list > .empty-state { grid-column: 1 / -1; }
   .selected-page { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .selected-page { min-height: calc(100vh - 260px); }
   .selected-page-heading, .page-summary, .page-wide-panel, .page-calendar-panel, .page-side-panel { grid-column: 1; }
   .page-summary { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
   .page-summary > div { min-height: 56px; padding: 7px; }
@@ -955,4 +977,13 @@ button:focus-visible {
   .overview-actions { width: 100%; }
   .date-pill { min-width: 0; overflow: hidden; font-size: 7px; text-overflow: ellipsis; white-space: nowrap; }
   .overview-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+#root :is(p, span, small, button, label, a, time, input, select, textarea, b, em, li, th, td, summary, legend, option, h4, [role="status"], [role="alert"]) {
+  font-size: 14px;
+}
+
+#root [class~="text-xs"],
+#root [class~="sm:text-xs"] {
+  font-size: 14px;
 }

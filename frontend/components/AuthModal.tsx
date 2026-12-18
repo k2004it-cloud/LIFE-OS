@@ -106,6 +106,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onLogin, onRegiste
         <button type="button" className="mt-4 w-full text-center text-xs font-bold text-blue-600" onClick={() => { setMode(mode === 'login' ? 'register' : 'login'); setError(''); setNotice(''); }}>
           {mode === 'login' ? 'New here? Create an account' : 'Already have an account? Sign in'}
         </button>
+        <p className="mt-5 text-center text-sm text-slate-500">
+          A product of <span className="font-semibold text-slate-700">NextMind Technologies</span>
+        </p>
       </div>
     </div>
   );
