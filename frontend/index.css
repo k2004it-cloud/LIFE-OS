@@ -40,7 +40,7 @@ button:focus-visible {
 }
 
 .lifeos-app {
-  --panel-bg: rgba(8, 17, 39, 0.62);
+  --panel-bg: rgba(8, 17, 39, 0.86);
   --panel-border: rgba(76, 115, 190, 0.48);
   --muted: #91a1c4;
   --cyan: #14c9ff;
