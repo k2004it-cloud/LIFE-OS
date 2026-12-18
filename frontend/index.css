@@ -229,6 +229,17 @@ button:focus-visible {
 }
 .main-menu button.active svg { color: #72dcff; }
 
+.main-menu-items {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.mobile-menu-toggle {
+  display: none;
+}
+
 .workspace-content {
   min-width: 0;
 }
@@ -949,9 +960,15 @@ button:focus-visible {
   .header-actions button { min-width: 56px; }
   .header-actions svg { width: 19px; height: 19px; }
   .lifeos-workspace { grid-template-columns: minmax(0, 1fr); gap: 8px; }
-  .main-menu { position: static; height: auto; display: flex; flex-direction: row; gap: 4px; overflow-x: auto; overflow-y: hidden; padding: 5px; }
-  .main-menu button { width: auto; min-height: 34px; flex: 0 0 auto; gap: 7px; padding: 6px 8px; font-size: 9px; white-space: nowrap; }
-  .main-menu button svg { width: 14px; height: 14px; flex: 0 0 auto; }
+  .main-menu { position: relative; z-index: 30; height: auto; display: block; overflow: visible; padding: 5px; }
+  .main-menu .mobile-menu-toggle { width: 100%; min-height: 44px; display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid rgba(76, 115, 190, 0.35); border-radius: 6px; color: #e7efff; background: rgba(15, 29, 55, 0.92); text-align: left; }
+  .mobile-menu-toggle strong { margin-left: auto; color: #f1f5ff; font-size: 14px; }
+  .mobile-menu-toggle svg:last-child { transition: transform 140ms ease; }
+  .main-menu.mobile-open .mobile-menu-toggle svg:last-child { transform: rotate(180deg); }
+  .main-menu-items { position: absolute; top: calc(100% + 4px); right: 5px; left: 5px; z-index: 31; max-height: calc(100vh - 180px); display: none; overflow-y: auto; padding: 6px; border: 1px solid rgba(76, 115, 190, 0.48); border-radius: 7px; background: rgba(8, 17, 39, 0.98); box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45); }
+  .main-menu.mobile-open .main-menu-items { display: flex; }
+  .main-menu-items button { width: 100%; min-height: 44px; flex: 0 0 auto; gap: 10px; padding: 9px 10px; white-space: nowrap; }
+  .main-menu-items button svg { width: 18px; height: 18px; flex: 0 0 auto; }
   .dashboard-grid { grid-template-columns: minmax(0, 1fr); grid-auto-rows: auto; gap: 8px; }
   .widget-overview, .widget-tasks, .widget-calendar, .widget-habits, .widget-finance, .widget-goals { grid-column: 1; min-height: 220px; }
   .widget-calendar { min-height: 300px; }

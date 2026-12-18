@@ -11,6 +11,7 @@ import {
   CalendarDays,
   Check,
   CheckCircle2,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   CircleDollarSign,
@@ -20,6 +21,7 @@ import {
   HelpCircle,
   LayoutDashboard,
   ListChecks,
+  Menu,
   Plus,
   Search,
   Settings2,
@@ -441,10 +443,21 @@ export function ReferenceDashboard({
   onUpdateProfile,
 }: ReferenceDashboardProps) {
   const [now, setNow] = useState(() => new Date());
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+
   useEffect(() => {
     const timer = window.setInterval(() => setNow(new Date()), 60_000);
     return () => window.clearInterval(timer);
   }, []);
+
+  useEffect(() => {
+    if (!isMobileMenuOpen) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setIsMobileMenuOpen(false);
+    };
+    window.addEventListener('keydown', closeOnEscape);
+    return () => window.removeEventListener('keydown', closeOnEscape);
+  }, [isMobileMenuOpen]);
 
   const today = getKenyaCalendarDate(now);
   const { year, month } = getKenyaTimeParts(now);
@@ -496,17 +509,35 @@ export function ReferenceDashboard({
       </header>
 
       <div className="lifeos-workspace">
-        <nav className="main-menu" aria-label="Main menu">
-          {primaryNavigation.map(({ name, icon: Icon }) => (
-            <button
-              key={name}
-              className={currentTab === name ? 'active' : ''}
-              onClick={() => onSelectTab(name)}
-              aria-current={currentTab === name ? 'page' : undefined}
-            >
-              <Icon size={15} /><span>{name}</span>
-            </button>
-          ))}
+        <nav className={`main-menu${isMobileMenuOpen ? ' mobile-open' : ''}`} aria-label="Main menu">
+          <button
+            type="button"
+            className="mobile-menu-toggle"
+            onClick={() => setIsMobileMenuOpen((open) => !open)}
+            aria-label={isMobileMenuOpen ? 'Close menu' : 'Open menu'}
+            aria-expanded={isMobileMenuOpen}
+            aria-controls="main-menu-list"
+          >
+            <Menu size={18} />
+            <span>Menu</span>
+            <strong>{currentTab}</strong>
+            <ChevronDown size={18} />
+          </button>
+          <div className="main-menu-items" id="main-menu-list">
+            {primaryNavigation.map(({ name, icon: Icon }) => (
+              <button
+                key={name}
+                className={currentTab === name ? 'active' : ''}
+                onClick={() => {
+                  onSelectTab(name);
+                  setIsMobileMenuOpen(false);
+                }}
+                aria-current={currentTab === name ? 'page' : undefined}
+              >
+                <Icon size={18} /><span>{name}</span>
+              </button>
+            ))}
+          </div>
         </nav>
         <div className="workspace-content">
           {currentTab === 'Dashboard' ? (
