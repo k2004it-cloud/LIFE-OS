@@ -14,6 +14,7 @@ import {
 } from './data/mockData';
 import { CalendarEvent, FinancialData, Goal, Habit, LifeProfile, NavItem, Task } from './types';
 import { AuthModal } from './components/AuthModal';
+import { InstallPwaButton } from './components/InstallPwaButton';
 import {
   AuthUser,
   RegistrationResult,
@@ -323,6 +324,7 @@ export default function App() {
         onLogin={handleLogin}
         onRegister={handleRegister}
       />
+      <InstallPwaButton />
       {isLoadingState && authToken && (
         <div className="fixed left-1/2 top-4 z-[80] -translate-x-1/2 rounded-full bg-slate-900 px-4 py-2 text-xs font-bold text-white shadow-xl" role="status">
           Loading your workspace...

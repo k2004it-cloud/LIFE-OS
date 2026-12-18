@@ -32,8 +32,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onLogin, onRegiste
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
 
-  if (!isOpen) return null;
-
   const showSignInAfterRegistration = (result: RegistrationResult) => {
     setMode('login');
     setPassword('');
@@ -45,6 +43,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onLogin, onRegiste
       setNotice('');
     }
   };
+
+  if (!isOpen) return null;
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();

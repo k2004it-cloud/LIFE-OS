@@ -27,6 +27,14 @@ The `/api` handlers in `api/` run as Vercel Functions in production. No local se
 
 Never put `SUPABASE_SERVICE_ROLE_KEY` in a `VITE_` variable, client code, or a public repository.
 
+## Install on phones and publish on Google Play
+
+- On Android, open the production Vercel URL in Chrome and choose **Install LifeOS** when offered, or use the browser menu and select **Install app** / **Add to Home screen**.
+- On iPhone or iPad, open the URL in Safari, tap **Share**, then **Add to Home Screen**.
+- The PWA caches the app shell and static assets for faster launch. Authentication, user data, and server-backed features require internet access; offline access to saved data is not implemented.
+- To list LifeOS on Google Play, package the deployed PWA as a **Trusted Web Activity (TWA)** with Bubblewrap. Set a permanent Android application ID, generate and safeguard a signing key, publish the matching `/.well-known/assetlinks.json` on the production Vercel domain, build a signed Android App Bundle (`.aab`), then test it in Play Console before production release. The Play Store app will still use the hosted LifeOS service; offline editing and sync would need additional implementation.
+- Use Capacitor instead of a TWA only if you later need deeper native Android integrations.
+
 ## Data and migration notes
 
 - Supabase Auth owns accounts and sessions; application state is stored as one JSONB row per user, protected by RLS.
