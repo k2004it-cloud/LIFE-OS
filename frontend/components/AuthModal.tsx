@@ -107,7 +107,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onLogin, onRegiste
           {mode === 'login' ? 'New here? Create an account' : 'Already have an account? Sign in'}
         </button>
         <p className="mt-5 text-center text-sm text-slate-500">
-          LifeOS is a product of <span className="font-semibold text-slate-700">NextMind Technologies</span>
+          © {new Date().getFullYear()} Nextmind Technologies. All rights reserved.
         </p>
       </div>
     </div>

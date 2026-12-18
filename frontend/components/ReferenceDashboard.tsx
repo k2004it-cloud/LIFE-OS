@@ -739,7 +739,7 @@ export function ReferenceDashboard({
       </div>
 
       <footer className="lifeos-footer">
-        LifeOS is a product of <span>NextMind Technologies</span>
+        © {new Date().getFullYear()} Nextmind Technologies. All rights reserved.
       </footer>
     </main>
   );

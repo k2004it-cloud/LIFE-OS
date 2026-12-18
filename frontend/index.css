@@ -924,12 +924,7 @@ button:focus-visible {
   backdrop-filter: blur(12px);
   font-size: 14px;
   line-height: 1.4;
-  text-align: center;
-}
-
-.lifeos-footer span {
-  color: #e6efff;
-  font-weight: 600;
+  text-align: left;
 }
 
 @media (min-width: 1450px) {
