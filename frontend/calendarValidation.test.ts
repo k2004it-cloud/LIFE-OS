@@ -16,3 +16,11 @@ test('detects overlaps only on the same date', () => {
   assert.equal(findOverlappingEvent(events, '2026-12-18', '10:00', '11:00')?.title, 'Lecture');
   assert.equal(findOverlappingEvent(events, '2026-12-19', '10:00', '11:00'), undefined);
 });
+
+test('detects overlaps between future recurring occurrences', () => {
+  const events: CalendarEvent[] = [
+    { id: 'weekly', title: 'Weekly meeting', startTime: '09:00', endTime: '10:00', color: 'blue', date: '2026-12-02', recurrence: 'weekly' },
+  ];
+  assert.equal(findOverlappingEvent(events, '2026-12-01', '09:30', '10:30', 'daily', '2026-12-20')?.id, 'weekly');
+  assert.equal(findOverlappingEvent(events, '2026-12-01', '10:00', '11:00', 'daily', '2026-12-20'), undefined);
+});

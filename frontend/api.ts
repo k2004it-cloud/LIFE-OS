@@ -1,6 +1,7 @@
 import { createClient, SupabaseClient, User } from '@supabase/supabase-js';
 import { createEmptyWorkspaceState } from './data/emptyState';
-import { LifeProfile } from './types';
+import { normalizeWorkspaceState } from './data/workspaceState';
+import { LifeProfile, WorkspaceState } from './types';
 
 export interface AuthUser {
   id: string;
@@ -92,7 +93,7 @@ async function getCurrentSession() {
   return data.session;
 }
 
-export async function getState<T>(_token: string): Promise<T> {
+export async function getState(_token: string): Promise<WorkspaceState> {
   const client = getClient();
   const session = await getCurrentSession();
   const { data, error } = await client
@@ -101,10 +102,8 @@ export async function getState<T>(_token: string): Promise<T> {
     .eq('user_id', session.user.id)
     .maybeSingle();
   if (error) throw error;
-  if (data?.state) return data.state as T;
-
   const profile = session.user.user_metadata.lifeos_profile as LifeProfile | undefined;
-  return createEmptyWorkspaceState(profile) as T;
+  return normalizeWorkspaceState(data?.state ?? createEmptyWorkspaceState(profile), profile);
 }
 
 export async function saveState<T>(_token: string, state: T): Promise<T> {

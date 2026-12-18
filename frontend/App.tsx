@@ -9,6 +9,8 @@ import { createEmptyFinance, createEmptyProfile } from './data/emptyState';
 import { CalendarEvent, FinancialData, Goal, Habit, LifeProfile, NavItem, Task } from './types';
 import { AuthModal } from './components/AuthModal';
 import { InstallPwaButton } from './components/InstallPwaButton';
+import { getKenyaDateKey } from './kenyaTime';
+import { doesRecurrenceOccurOnDate, getGoalProgress, getHabitAnalytics, getTaskDueAtOnDate, isTaskCompletedOnDate } from './data/moduleMetrics';
 import {
   AuthUser,
   RegistrationResult,
@@ -68,8 +70,11 @@ export default function App() {
   const [viewAllModalType, setViewAllModalType] = useState<ModalType>(null);
   const [notificationCount, setNotificationCount] = useState(0);
   const [activeReminderTask, setActiveReminderTask] = useState<Task | null>(null);
+  const [activeEventReminder, setActiveEventReminder] = useState<CalendarEvent | null>(null);
+  const [taskActionMessage, setTaskActionMessage] = useState('');
   const audioContextRef = useRef<AudioContext | null>(null);
   const alertedTaskIdsRef = useRef(new Set<string>());
+  const alertedEventOccurrencesRef = useRef(new Set<string>());
 
   useEffect(() => {
     const updateOnlineStatus = () => setIsOnline(navigator.onLine);
@@ -114,7 +119,7 @@ export default function App() {
     if (!authToken) return;
     let cancelled = false;
     setIsLoadingState(true);
-    getState<{ tasks: Task[]; events: CalendarEvent[]; habits: Habit[]; goals: typeof goals; finance: typeof finance; profile?: LifeProfile }>(authToken)
+    getState(authToken)
       .then((state) => {
         if (cancelled) return;
         setTasks(state.tasks);
@@ -157,23 +162,30 @@ export default function App() {
 
       const now = Date.now();
       const taskToRemind = tasks.find((task) => {
+        const today = getKenyaDateKey();
+        const recurring = Boolean(task.recurrence && task.recurrence !== 'none');
+        const reminderId = `${task.id}:${recurring ? today : 'once'}`;
         if (
-          task.completed ||
-          task.priority !== 'High' ||
+          isTaskCompletedOnDate(task, today) ||
+          (task.priority !== 'High' && task.priority !== 'Urgent') ||
           !task.reminderEnabled ||
           !task.dueAt ||
-          alertedTaskIdsRef.current.has(task.id)
+          alertedTaskIdsRef.current.has(reminderId)
         ) {
           return false;
         }
 
-        const dueAt = Date.parse(task.dueAt);
-        return Number.isFinite(dueAt) && dueAt <= now;
+        const dueAt = recurring
+          ? getTaskDueAtOnDate(task, today)?.getTime()
+          : Date.parse(task.dueAt);
+        return dueAt !== undefined && Number.isFinite(dueAt) && dueAt <= now;
       });
 
       if (!taskToRemind) return;
 
-      alertedTaskIdsRef.current.add(taskToRemind.id);
+      const recurring = Boolean(taskToRemind.recurrence && taskToRemind.recurrence !== 'none');
+      const reminderId = `${taskToRemind.id}:${recurring ? getKenyaDateKey() : 'once'}`;
+      alertedTaskIdsRef.current.add(reminderId);
       setActiveReminderTask(taskToRemind);
 
       const audioContext = audioContextRef.current;
@@ -190,7 +202,7 @@ export default function App() {
         try {
           new Notification('Urgent task due', {
             body: taskToRemind.title,
-            tag: `task-${taskToRemind.id}`,
+            tag: `task-${reminderId}`,
           });
         } catch (error) {
           console.error('Unable to show the urgent task notification.', error);
@@ -203,12 +215,108 @@ export default function App() {
     return () => window.clearInterval(reminderInterval);
   }, [activeReminderTask, tasks]);
 
+  useEffect(() => {
+    const checkEventReminders = () => {
+      if (activeEventReminder) return;
+      const now = new Date();
+      const today = getKenyaDateKey(now);
+      const event = events.find((item) => {
+        if (!item.date || !item.reminderMinutesBefore || item.reminderMinutesBefore <= 0) return false;
+        if (!doesRecurrenceOccurOnDate(item.date, item.recurrence, today, item.recurrenceUntil)) return false;
+        const occurrenceId = `${item.id}:${today}`;
+        if (alertedEventOccurrencesRef.current.has(occurrenceId)) return false;
+        const startsAt = new Date(`${today}T${item.startTime}:00+03:00`).getTime();
+        const reminderAt = startsAt - item.reminderMinutesBefore * 60_000;
+        return Number.isFinite(startsAt) && now.getTime() >= reminderAt && now.getTime() <= startsAt;
+      });
+      if (!event) return;
+      alertedEventOccurrencesRef.current.add(`${event.id}:${today}`);
+      setActiveEventReminder(event);
+      setNotificationCount((count) => count + 1);
+      if ('Notification' in window && Notification.permission === 'granted') {
+        try {
+          new Notification('Upcoming LifeOS event', {
+            body: `${event.title} starts at ${event.startTime}.`,
+            tag: `event-${event.id}-${today}`,
+          });
+        } catch (error) {
+          console.error('Unable to show the event reminder notification.', error);
+        }
+      }
+    };
+
+    checkEventReminders();
+    const interval = window.setInterval(checkEventReminders, 15_000);
+    return () => window.clearInterval(interval);
+  }, [activeEventReminder, events]);
+
   const handleToggleTask = (taskId: string) => {
-    setTasks((previous) =>
-      previous.map((task) =>
-        task.id === taskId ? { ...task, completed: !task.completed } : task
-      )
-    );
+    const task = tasks.find((item) => item.id === taskId);
+    if (!task) return;
+    const today = getKenyaDateKey();
+    const recurring = Boolean(task.recurrence && task.recurrence !== 'none');
+    const wasCompleted = recurring
+      ? task.completedOccurrences?.includes(today) ?? task.completed
+      : task.completed;
+    const completed = !wasCompleted;
+    if (completed) {
+      const blockedBy = (task.dependsOn ?? []).find((dependencyId) => {
+        const dependency = tasks.find((item) => item.id === dependencyId);
+        return dependency && !isTaskCompletedOnDate(dependency, today);
+      });
+      if (blockedBy) {
+        const dependency = tasks.find((item) => item.id === blockedBy);
+        setTaskActionMessage(`Complete "${dependency?.title ?? 'the prerequisite task'}" first.`);
+        return;
+      }
+      if (task.subtasks?.some((subtask) => !subtask.completed)) {
+        setTaskActionMessage('Complete all subtasks before completing this task.');
+        return;
+      }
+    }
+
+    const nextTasks = tasks.map((item) => item.id !== taskId
+      ? item
+      : recurring
+        ? {
+            ...item,
+            completedOccurrences: completed
+              ? [...new Set([...(item.completedOccurrences ?? []), today])]
+              : (item.completedOccurrences ?? []).filter((date) => date !== today),
+          }
+        : { ...item, completed });
+    setTasks(nextTasks);
+
+    if (task.goalId && task.milestoneId) {
+      setGoals((previous) => previous.map((goal) => {
+        if (goal.id !== task.goalId) return goal;
+        const milestones = (goal.milestones ?? []).map((milestone) => {
+          if (milestone.id !== task.milestoneId) return milestone;
+          const linkedTaskIds = milestone.linkedTaskIds?.length ? milestone.linkedTaskIds : [task.id];
+          const isComplete = linkedTaskIds.every((linkedId) => {
+            const linkedTask = nextTasks.find((item) => item.id === linkedId);
+            return linkedTask ? isTaskCompletedOnDate(linkedTask, today) : false;
+          });
+          return {
+            ...milestone,
+            completed: isComplete,
+            ...(isComplete ? { completedAt: new Date().toISOString() } : { completedAt: undefined }),
+          };
+        });
+        const nextGoal = { ...goal, milestones };
+        return { ...nextGoal, percentage: getGoalProgress(nextGoal, finance.contributions) };
+      }));
+    }
+    setTaskActionMessage('');
+  };
+
+  const handleToggleTaskSubtask = (taskId: string, subtaskId: string) => {
+    setTasks((previous) => previous.map((task) => task.id !== taskId ? task : {
+      ...task,
+      subtasks: task.subtasks?.map((subtask) => subtask.id === subtaskId
+        ? { ...subtask, completed: !subtask.completed }
+        : subtask),
+    }));
   };
 
   const handleAddTask = (newTask: Omit<Task, 'id'>) => {
@@ -233,18 +341,54 @@ export default function App() {
       }
     }
 
-    setTasks((previous) => [
-      { ...newTask, id: `task-${Date.now()}` },
-      ...previous,
-    ]);
+    const task = { ...newTask, id: `task-${Date.now()}` };
+    setTasks((previous) => [task, ...previous]);
+    if (task.goalId && task.milestoneId) {
+      setGoals((previous) => previous.map((goal) => goal.id !== task.goalId ? goal : {
+        ...goal,
+        milestones: goal.milestones?.map((milestone) => milestone.id !== task.milestoneId ? milestone : {
+          ...milestone,
+          linkedTaskIds: [...new Set([...(milestone.linkedTaskIds ?? []), task.id])],
+        }),
+      }));
+    }
   };
 
   const handleDeleteTask = (taskId: string) => {
     setTasks((previous) => previous.filter((task) => task.id !== taskId));
+    setGoals((previous) => previous.map((goal) => ({
+      ...goal,
+      milestones: goal.milestones?.map((milestone) => ({
+        ...milestone,
+        linkedTaskIds: (milestone.linkedTaskIds ?? []).filter((id) => id !== taskId),
+      })),
+    })));
   };
 
   const handleUpdateTask = (updatedTask: Task) => {
     setTasks((previous) => previous.map((task) => task.id === updatedTask.id ? updatedTask : task));
+    for (const reminderId of alertedTaskIdsRef.current) {
+      if (reminderId.startsWith(`${updatedTask.id}:`)) alertedTaskIdsRef.current.delete(reminderId);
+    }
+    if (updatedTask.reminderEnabled) {
+      if (typeof window.AudioContext === 'function') {
+        try {
+          audioContextRef.current ??= new window.AudioContext();
+          if (audioContextRef.current.state === 'suspended') {
+            void audioContextRef.current.resume().catch((error: unknown) =>
+              console.error('Unable to enable urgent task audio.', error)
+            );
+          }
+        } catch (error) {
+          console.error('Unable to prepare urgent task audio.', error);
+        }
+      }
+      if ('Notification' in window && Notification.permission === 'default') {
+        void Notification.requestPermission().catch((error: unknown) =>
+          console.error('Unable to request notification permission.', error)
+        );
+      }
+    }
   };
 
   const handleAddEvent = (newEvent: Omit<CalendarEvent, 'id'>) => {
@@ -252,23 +396,44 @@ export default function App() {
       ...previous,
       { ...newEvent, id: `event-${Date.now()}` },
     ]);
+    if (newEvent.reminderMinutesBefore && 'Notification' in window && Notification.permission === 'default') {
+      void Notification.requestPermission().catch((error: unknown) =>
+        console.error('Unable to request event notification permission.', error)
+      );
+    }
   };
 
   const handleDeleteEvent = (eventId: string) => {
     setEvents((previous) => previous.filter((event) => event.id !== eventId));
   };
 
-  const handleUpdateHabitPercentage = (habitId: string, delta: number) => {
-    setHabits((previous) =>
-      previous.map((habit) =>
-        habit.id === habitId
-          ? {
-              ...habit,
-              percentage: Math.max(0, Math.min(100, habit.percentage + delta)),
-            }
-          : habit
-      )
-    );
+  const handleUpdateEvent = (updatedEvent: CalendarEvent) => {
+    setEvents((previous) => previous.map((event) => event.id === updatedEvent.id ? updatedEvent : event));
+    if (updatedEvent.reminderMinutesBefore && 'Notification' in window && Notification.permission === 'default') {
+      void Notification.requestPermission().catch((error: unknown) =>
+        console.error('Unable to request event notification permission.', error)
+      );
+    }
+  };
+
+  const handleToggleHabitToday = (habitId: string) => {
+    const today = getKenyaDateKey();
+    const now = new Date();
+    setHabits((previous) => previous.map((habit) => {
+      if (habit.id !== habitId) return habit;
+      const currentRecord = habit.records?.find((record) => record.date === today);
+      const wasCompleted = currentRecord?.completed ?? habit.completedToday;
+      const completed = !wasCompleted;
+      const records = (habit.records ?? []).filter((record) => record.date !== today);
+      records.push({ date: today, value: completed ? (habit.targetValue ?? 1) : 0, completed });
+      const updatedHabit = { ...habit, records, completedToday: completed };
+      const analytics = getHabitAnalytics(updatedHabit, now);
+      return {
+        ...updatedHabit,
+        streakDays: analytics.currentStreak,
+        percentage: analytics.weeklyConsistency ?? habit.percentage,
+      };
+    }));
   };
 
   const handleAddHabit = (newHabit: Omit<Habit, 'id'>) => {
@@ -284,10 +449,32 @@ export default function App() {
 
   const handleUpdateFinance = (nextFinance: FinancialData) => {
     setFinance(nextFinance);
+    setGoals((previous) => previous.map((goal) => goal.type === 'savings' && goal.targetValue
+      ? { ...goal, percentage: getGoalProgress(goal, nextFinance.contributions) }
+      : goal));
   };
 
   const handleUpdateGoal = (nextGoal: Goal) => {
-    setGoals((previous) => previous.map((goal) => goal.id === nextGoal.id ? nextGoal : goal));
+    const updatedGoal = {
+      ...nextGoal,
+      percentage: getGoalProgress(nextGoal, finance.contributions),
+    };
+    setGoals((previous) => previous.map((goal) => goal.id === updatedGoal.id ? updatedGoal : goal));
+  };
+
+  const handleAddGoal = (newGoal: Omit<Goal, 'id'>) => {
+    setGoals((previous) => [...previous, { ...newGoal, id: `goal-${Date.now()}` }]);
+  };
+
+  const handleDeleteGoal = (goalId: string) => {
+    setGoals((previous) => previous.filter((goal) => goal.id !== goalId));
+    setTasks((previous) => previous.map((task) => task.goalId !== goalId
+      ? task
+      : { ...task, goalId: undefined, milestoneId: undefined }));
+    setFinance((previous) => ({
+      ...previous,
+      contributions: (previous.contributions ?? []).filter((contribution) => contribution.goalId !== goalId),
+    }));
   };
 
   const handleUpdateProfile = (nextProfile: LifeProfile) => {
@@ -340,11 +527,18 @@ export default function App() {
           {persistenceError}
         </div>
       )}
+      {taskActionMessage && (
+        <div className="fixed bottom-16 left-1/2 z-[80] flex -translate-x-1/2 items-center gap-3 rounded-xl bg-slate-900 px-4 py-2 text-xs font-bold text-white shadow-xl" role="alert">
+          {taskActionMessage}
+          <button type="button" onClick={() => setTaskActionMessage('')} aria-label="Dismiss task message">×</button>
+        </div>
+      )}
       <ReferenceDashboard
         currentTab={currentTab}
         tasks={tasks}
         events={events}
         habits={habits}
+        onToggleHabitToday={handleToggleHabitToday}
         goals={goals}
         finance={finance}
         notificationCount={notificationCount}
@@ -384,6 +578,15 @@ export default function App() {
           <button className="urgent-reminder-dismiss" onClick={() => setActiveReminderTask(null)}>
             Dismiss
           </button>
+        </div>
+      )}
+      {activeEventReminder && (
+        <div className="urgent-reminder-toast" role="alert">
+          <div className="urgent-reminder-copy">
+            <strong>Upcoming event</strong>
+            <span>{activeEventReminder.title} · {activeEventReminder.startTime}</span>
+          </div>
+          <button className="urgent-reminder-dismiss" onClick={() => setActiveEventReminder(null)}>Dismiss</button>
         </div>
       )}
 
@@ -429,19 +632,23 @@ export default function App() {
         onClose={() => setViewAllModalType(null)}
         tasks={tasks}
         onToggleTask={handleToggleTask}
+        onToggleTaskSubtask={handleToggleTaskSubtask}
         onAddTask={handleAddTask}
         onDeleteTask={handleDeleteTask}
         onUpdateTask={handleUpdateTask}
         events={events}
         onAddEvent={handleAddEvent}
+        onUpdateEvent={handleUpdateEvent}
         onDeleteEvent={handleDeleteEvent}
         habits={habits}
-        onUpdateHabitPercentage={handleUpdateHabitPercentage}
+        onToggleHabitToday={handleToggleHabitToday}
         onAddHabit={handleAddHabit}
         onDeleteHabit={handleDeleteHabit}
         finance={finance}
         onUpdateFinance={handleUpdateFinance}
         goals={goals}
+        onAddGoal={handleAddGoal}
+        onDeleteGoal={handleDeleteGoal}
         onUpdateGoal={handleUpdateGoal}
       />
     </>

@@ -15,7 +15,9 @@ export const TasksCard: React.FC<TasksCardProps> = ({
   onViewAll,
 }) => {
   const priorityBadgeStyles: Record<Priority, string> = {
+    Urgent: 'bg-rose-100 text-rose-700 border border-rose-300/70',
     High: 'bg-rose-50 text-rose-500 border border-rose-200/50',
+    Medium: 'bg-sky-50 text-sky-600 border border-sky-200/50',
     Normal: 'bg-sky-50 text-sky-600 border border-sky-200/50',
     Low: 'bg-purple-50 text-purple-600 border border-purple-200/50',
   };

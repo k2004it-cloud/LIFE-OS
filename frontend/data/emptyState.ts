@@ -22,6 +22,9 @@ export function createEmptyFinance(): FinancialData {
     expenses: '0',
     savings: '0',
     chartPoints: [],
+    transactions: [],
+    budgets: [],
+    contributions: [],
   };
 }
 

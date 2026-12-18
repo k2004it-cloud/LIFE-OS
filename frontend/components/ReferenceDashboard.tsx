@@ -34,6 +34,7 @@ import { LifeOSLogo } from './LifeOSLogo';
 import { formatKenyaDate, formatKenyaTime, getKenyaDateKey, getKenyaGreeting, getKenyaTimeParts } from '../kenyaTime';
 import { getFirstName, getInitials } from '../userDisplay';
 import { getDailyProgress, getPriorityTasks } from '../dashboardMetrics';
+import { getCalendarItemsOnDate, getFinanceSummary, getGoalProgress, getHabitAnalytics, getTaskSummary, isTaskCompletedOnDate } from '../data/moduleMetrics';
 
 type CalendarView = 'month' | 'week' | 'day';
 
@@ -47,6 +48,7 @@ interface ReferenceDashboardProps {
   notificationCount: number;
   onSelectTab: (tab: NavItem) => void;
   onToggleTask: (taskId: string) => void;
+  onToggleHabitToday: (habitId: string) => void;
   onOpenSearch: () => void;
   onOpenNotifications: () => void;
   onOpenAssistant: () => void;
@@ -111,24 +113,20 @@ function getCalendarDays(date: Date): Array<number | null> {
   });
 }
 
-function getEventDays(events: CalendarEvent[], year: number, month: number): Set<number> {
-  const monthPrefix = `${year}-${String(month).padStart(2, '0')}-`;
-  return new Set(events.flatMap((event) => {
-    const date = event.date?.slice(0, 10);
-    if (!date?.startsWith(monthPrefix)) return [];
-    const day = Number(date.slice(8, 10));
-    return Number.isInteger(day) && day > 0 ? [day] : [];
+function getEventDays(events: CalendarEvent[], tasks: Task[], habits: Habit[], year: number, month: number): Set<number> {
+  const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  return new Set(Array.from({ length: daysInMonth }, (_, index) => index + 1).filter((day) => {
+    const dateKey = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    return getCalendarItemsOnDate(events, tasks, habits, dateKey).length > 0;
   }));
 }
 
-function getEventsOnDate(events: CalendarEvent[], dateKey: string): CalendarEvent[] {
-  return events
-    .filter((event) => event.date?.slice(0, 10) === dateKey)
-    .sort((left, right) => left.startTime.localeCompare(right.startTime));
+function getEventsOnDate(events: CalendarEvent[], tasks: Task[], habits: Habit[], dateKey: string): CalendarEvent[] {
+  return getCalendarItemsOnDate(events, tasks, habits, dateKey);
 }
 
 function getTaskDeadlineLabel(task: Task, now: Date): string {
-  if (!task.dueAt) return task.priority === 'High' ? 'High priority' : 'No deadline';
+  if (!task.dueAt) return task.priority === 'Urgent' ? 'Urgent priority' : task.priority === 'High' ? 'High priority' : 'No deadline';
   const dueDate = new Date(task.dueAt);
   if (!Number.isFinite(dueDate.getTime())) return 'No deadline';
   if (dueDate.getTime() < now.getTime()) return 'Overdue';
@@ -160,9 +158,13 @@ function getFinanceChart(points: FinancialData['chartPoints'], width: number, he
 }
 
 function hasFinanceData(finance: FinancialData): boolean {
+  const summary = getFinanceSummary(finance);
   return finance.chartPoints.length > 0
-    || [finance.currentSavings, finance.income, finance.expenses, finance.savings]
-      .some((value) => Number(value.replace(/,/g, '')) !== 0);
+    || Boolean(finance.transactions?.length || finance.budgets?.length || finance.contributions?.length)
+    || summary.income !== 0
+    || summary.expenses !== 0
+    || summary.savings !== 0
+    || summary.currentBalance !== 0;
 }
 
 function Panel({
@@ -191,22 +193,30 @@ function CalendarDateSelector({
   dateKey,
   view,
   events,
+  tasks,
+  habits,
   todayKey,
   onSelectDate,
+  onOpenTasks,
+  onOpenHabits,
 }: {
   dateKey: string;
   view: CalendarView;
   events: CalendarEvent[];
+  tasks: Task[];
+  habits: Habit[];
   todayKey: string;
   onSelectDate: (dateKey: string) => void;
+  onOpenTasks: () => void;
+  onOpenHabits: () => void;
 }) {
   const date = getDateFromKey(dateKey);
   const { year, month } = getKenyaTimeParts(date);
   const days = getCalendarDays(date);
-  const eventDays = getEventDays(events, year, month);
+  const eventDays = getEventDays(events, tasks, habits, year, month);
 
   if (view === 'day') {
-    const dayEvents = getEventsOnDate(events, dateKey);
+    const dayEvents = getEventsOnDate(events, tasks, habits, dateKey);
     return (
       <div className="calendar-day-summary">
         <CalendarDays size={22} aria-hidden="true" />
@@ -221,7 +231,7 @@ function CalendarDateSelector({
       <div className="calendar-week-grid">
         {getWeekDateKeys(dateKey).map((dayKey) => {
           const dayDate = getDateFromKey(dayKey);
-          const dayEvents = getEventsOnDate(events, dayKey);
+          const dayEvents = getEventsOnDate(events, tasks, habits, dayKey);
           const selected = dayKey === dateKey;
           return (
             <button
@@ -273,6 +283,7 @@ function SelectedPage({
   finance,
   onSelectTab,
   onToggleTask,
+  onToggleHabitToday,
   onOpenTasks,
   onOpenCalendar,
   onOpenHabits,
@@ -299,8 +310,11 @@ function SelectedPage({
   const { year, month } = getKenyaTimeParts(calendarDate);
   const monthName = new Intl.DateTimeFormat('en-KE', { timeZone: 'Africa/Nairobi', month: 'long' }).format(calendarDate);
   const financeHasData = hasFinanceData(finance);
-  const financeChart = getFinanceChart(finance.chartPoints, 600, 170);
-  const selectedDateEvents = getEventsOnDate(events, calendarDateKey);
+  const financeSummary = getFinanceSummary(finance);
+  const financeChart = getFinanceChart(financeSummary.chartPoints, 600, 170);
+  const selectedDateEvents = getEventsOnDate(events, tasks, habits, calendarDateKey);
+  const habitAnalytics = new Map(habits.map((habit) => [habit.id, getHabitAnalytics(habit, now)]));
+  const taskSummary = getTaskSummary(tasks, now);
   const title = currentTab === 'AI Assistant' ? 'AI Assistant' : currentTab;
 
   return (
@@ -332,19 +346,22 @@ function SelectedPage({
       {currentTab === 'Tasks' && (
         <>
           <div className="page-summary">
-            <div><small>Total tasks</small><strong>{tasks.length}</strong></div>
-            <div><small>Completed</small><strong>{tasks.filter((task) => task.completed).length}</strong></div>
-            <div><small>In progress</small><strong>{tasks.filter((task) => !task.completed).length}</strong></div>
+            <div><small>Total tasks</small><strong>{taskSummary.total}</strong></div>
+            <div><small>Completed today</small><strong>{taskSummary.completed}</strong></div>
+            <div><small>Overdue</small><strong>{taskSummary.overdue}</strong></div>
+            <div><small>Due today</small><strong>{taskSummary.dueToday}</strong></div>
           </div>
           <Panel title="Your task list" className="page-wide-panel">
             <div className="page-task-list">
             {tasks.length ? tasks.map((task) => (
-                <div className={`task-row ${task.completed ? 'is-complete' : ''}`} key={task.id}>
-                  <button className={`task-check ${task.completed ? 'checked' : ''}`} onClick={() => onToggleTask(task.id)} aria-label={`${task.completed ? 'Mark incomplete' : 'Complete'} ${task.title}`}>
-                    {task.completed && <Check size={11} />}
+                <div className={`task-row ${isTaskCompletedOnDate(task, getKenyaDateKey(now)) ? 'is-complete' : ''}`} key={task.id}>
+                  <button className={`task-check ${isTaskCompletedOnDate(task, getKenyaDateKey(now)) ? 'checked' : ''}`} onClick={() => onToggleTask(task.id)} aria-label={`${isTaskCompletedOnDate(task, getKenyaDateKey(now)) ? 'Mark incomplete' : 'Complete'} ${task.title}`}>
+                    {isTaskCompletedOnDate(task, getKenyaDateKey(now)) && <Check size={11} />}
                   </button>
                   <button className="task-name" onClick={onOpenTasks}>{task.title}</button>
                   <span className={`priority-tag priority-${(task.priority || 'Normal').toLowerCase()}`}>{task.priority || 'Today'}</span>
+                  {task.dueAt && <span className="task-reminder">{formatKenyaDate(new Date(task.dueAt))}</span>}
+                  {task.subtasks?.length ? <span className="task-reminder">{task.subtasks.filter((subtask) => subtask.completed).length}/{task.subtasks.length} subtasks</span> : null}
                   {task.reminderEnabled && task.dueAt && (
                   <span className="task-reminder" title={`${formatKenyaDate(new Date(task.dueAt))} ${formatKenyaTime(new Date(task.dueAt))}`}>
                       <Bell size={11} />
@@ -375,12 +392,12 @@ function SelectedPage({
                 ))}
               </div>
             </div>
-            <CalendarDateSelector dateKey={calendarDateKey} view={calendarView} events={events} todayKey={getKenyaDateKey(now)} onSelectDate={onSelectCalendarDate} />
+            <CalendarDateSelector dateKey={calendarDateKey} view={calendarView} events={events} tasks={tasks} habits={habits} todayKey={getKenyaDateKey(now)} onSelectDate={onSelectCalendarDate} onOpenTasks={onOpenTasks} onOpenHabits={onOpenHabits} />
           </Panel>
-          <Panel title={`Events on ${formatKenyaDate(calendarDate)}`} className="page-side-panel">
+          <Panel title={`Schedule for ${formatKenyaDate(calendarDate)}`} className="page-side-panel">
             <div className="page-event-list">
               {selectedDateEvents.length ? selectedDateEvents.map((event) => (
-                <button className={`agenda-event event-${event.color}`} key={event.id} onClick={onOpenCalendar}>
+                <button className={`agenda-event event-${event.color}`} key={event.id} onClick={event.source === 'task' ? onOpenTasks : event.source === 'habit' ? onOpenHabits : onOpenCalendar}>
                   <span className="agenda-icon"><CalendarDays size={15} /></span>
                   <span><b>{event.startTime} – {event.endTime}</b><small>{event.title}</small></span>
                 </button>
@@ -394,10 +411,10 @@ function SelectedPage({
         <Panel title="Your habit tracker" className="page-wide-panel">
           <div className="page-habits-grid">
             {habits.length ? habits.map((habit, index) => (
-              <button className="page-habit-card" key={habit.id} onClick={onOpenHabits}>
-                <span className="ring" style={{ background: `conic-gradient(${['#00e7bd', '#ffbd35', '#ff7b37', '#a16bff'][index % 4]} ${habit.percentage}%, #1b2948 ${habit.percentage}% 100%)` }}><span>{habit.percentage}%</span></span>
-                <b>{habit.name}</b><small>{habit.streakDays} day streak</small>
-                <span className="goal-track"><i style={{ width: `${habit.percentage}%` }} /></span>
+              <button className="page-habit-card" key={habit.id} onClick={() => onToggleHabitToday(habit.id)} aria-pressed={habitAnalytics.get(habit.id)?.completedToday}>
+                <span className="ring" style={{ background: `conic-gradient(${['#00e7bd', '#ffbd35', '#ff7b37', '#a16bff'][index % 4]} ${habitAnalytics.get(habit.id)?.weeklyConsistency ?? habit.percentage}%, #1b2948 ${habitAnalytics.get(habit.id)?.weeklyConsistency ?? habit.percentage}% 100%)` }}><span>{habitAnalytics.get(habit.id)?.weeklyConsistency ?? habit.percentage}%</span></span>
+                <b>{habit.name}</b><small>{habitAnalytics.get(habit.id)?.currentStreak ?? 0} day streak · {habitAnalytics.get(habit.id)?.completedToday ? 'Done today' : 'Mark today complete'}</small>
+                <span className="goal-track"><i style={{ width: `${habitAnalytics.get(habit.id)?.weeklyConsistency ?? habit.percentage}%` }} /></span>
               </button>
             )) : <p className="empty-state">No habits yet. Add a habit to start tracking your routine.</p>}
           </div>
@@ -407,13 +424,13 @@ function SelectedPage({
       {currentTab === 'Finance' && (
         <>
           <div className="page-summary">
-            <div><small>Total income</small><strong>{finance.currency} {finance.income}</strong></div>
-            <div><small>Expenses</small><strong>{finance.currency} {finance.expenses}</strong></div>
-            <div><small>Savings</small><strong>{finance.currency} {finance.savings}</strong></div>
+            <div><small>Total income</small><strong>{finance.currency} {financeSummary.income.toLocaleString()}</strong></div>
+            <div><small>Expenses</small><strong>{finance.currency} {financeSummary.expenses.toLocaleString()}</strong></div>
+            <div><small>Savings</small><strong>{finance.currency} {financeSummary.savings.toLocaleString()}</strong></div>
           </div>
           <Panel title="Financial overview" className="page-wide-panel">
             <div className="page-finance">
-              <div><small>Current balance</small><strong>{finance.currency} {finance.currentSavings}</strong><span>{financeHasData ? finance.monthGrowth : 'No financial activity yet'}</span></div>
+              <div><small>Current balance</small><strong>{finance.currency} {financeSummary.currentBalance.toLocaleString()}</strong><span>{financeHasData ? `${financeSummary.monthlyIncome.toLocaleString()} income · ${financeSummary.monthlyExpenses.toLocaleString()} expenses this month` : 'No financial activity yet'}</span></div>
               <div className="page-finance-chart">
                 {financeChart ? (
                   <svg viewBox="0 0 600 170" role="img" aria-label="Savings trend">
@@ -434,8 +451,8 @@ function SelectedPage({
             {goals.map((goal, index) => (
               <article className={`page-goal-card goal-tone-${index}`} key={goal.id}>
                 <span className="goals-callout-icon"><Target size={25} /></span>
-                <b>{goal.title}</b><strong>{goal.percentage}% complete</strong>
-                <span className="goal-track"><i style={{ width: `${goal.percentage}%` }} /></span>
+                <b>{goal.title}</b><strong>{getGoalProgress(goal, finance.contributions)}% complete</strong>
+                <span className="goal-track"><i style={{ width: `${getGoalProgress(goal, finance.contributions)}%` }} /></span>
                 <small>Keep going — your next milestone is in reach.</small>
               </article>
             ))}
@@ -562,6 +579,7 @@ export function ReferenceDashboard({
   notificationCount,
   onSelectTab,
   onToggleTask,
+  onToggleHabitToday,
   onOpenSearch,
   onOpenNotifications,
   onOpenAssistant,
@@ -619,17 +637,19 @@ export function ReferenceDashboard({
   const todayKey = getKenyaDateKey(now);
   const calendarDate = getDateFromKey(calendarDateKey);
   const monthName = new Intl.DateTimeFormat('en-KE', { timeZone: 'Africa/Nairobi', month: 'long' }).format(calendarDate);
-  const selectedDateEvents = getEventsOnDate(events, calendarDateKey);
+  const selectedDateEvents = getEventsOnDate(events, tasks, habits, calendarDateKey);
   const completedTasks = tasks.filter((task) => task.completed).length;
   const openTasks = tasks.length - completedTasks;
   const dailyProgress = getDailyProgress(tasks, habits, now);
   const priorityTasks = getPriorityTasks(tasks, now, 5);
-  const completedHabitsToday = habits.filter((habit) => habit.completedToday).length;
+  const habitAnalytics = new Map(habits.map((habit) => [habit.id, getHabitAnalytics(habit, now)]));
+  const completedHabitsToday = [...habitAnalytics.values()].filter((analytics) => analytics.completedToday).length;
   const averageGoalProgress = goals.length
-    ? Math.round(goals.reduce((sum, goal) => sum + goal.percentage, 0) / goals.length)
+    ? Math.round(goals.reduce((sum, goal) => sum + getGoalProgress(goal, finance.contributions), 0) / goals.length)
     : null;
   const financeHasData = hasFinanceData(finance);
-  const financeChart = getFinanceChart(finance.chartPoints, 170, 58);
+  const financeSummary = getFinanceSummary(finance);
+  const financeChart = getFinanceChart(financeSummary.chartPoints, 170, 58);
   const shiftCalendar = (amount: number) => {
     setCalendarDateKey((dateKey) => shiftCalendarDate(dateKey, amount, calendarView));
   };
@@ -807,11 +827,11 @@ export function ReferenceDashboard({
                     ))}
                   </div>
                 </div>
-                <CalendarDateSelector dateKey={calendarDateKey} view={calendarView} events={events} todayKey={todayKey} onSelectDate={setCalendarDateKey} />
+                <CalendarDateSelector dateKey={calendarDateKey} view={calendarView} events={events} tasks={tasks} habits={habits} todayKey={todayKey} onSelectDate={setCalendarDateKey} onOpenTasks={onOpenTasks} onOpenHabits={onOpenHabits} />
                 <div className="dashboard-agenda">
-                  <h3>Events · {formatKenyaDate(calendarDate)}</h3>
+                  <h3>Schedule · {formatKenyaDate(calendarDate)}</h3>
                   {selectedDateEvents.length ? selectedDateEvents.map((event) => (
-                    <button type="button" className={`agenda-event event-${event.color}`} key={event.id} onClick={onOpenCalendar}>
+                    <button type="button" className={`agenda-event event-${event.color}`} key={event.id} onClick={event.source === 'task' ? onOpenTasks : event.source === 'habit' ? onOpenHabits : onOpenCalendar}>
                       <span className="agenda-icon"><CalendarDays size={15} /></span>
                       <span><b>{event.startTime} – {event.endTime}</b><small>{event.title}</small></span>
                     </button>
@@ -823,10 +843,10 @@ export function ReferenceDashboard({
                 {habits.length ? (
                   <div className="dashboard-habit-list">
                     {habits.slice(0, 4).map((habit) => (
-                      <button type="button" key={habit.id} className="dashboard-habit-row" onClick={onOpenHabits}>
-                        <span className={habit.completedToday ? 'habit-check done' : 'habit-check'}>{habit.completedToday && <Check size={11} />}</span>
-                        <span><strong>{habit.name}</strong><small>{habit.streakDays} day streak</small></span>
-                        <b>{habit.percentage}%</b>
+                      <button type="button" key={habit.id} className="dashboard-habit-row" onClick={() => onToggleHabitToday(habit.id)}>
+                        <span className={habitAnalytics.get(habit.id)?.completedToday ? 'habit-check done' : 'habit-check'}>{habitAnalytics.get(habit.id)?.completedToday && <Check size={11} />}</span>
+                        <span><strong>{habit.name}</strong><small>{habitAnalytics.get(habit.id)?.currentStreak ?? 0} day streak</small></span>
+                        <b>{habitAnalytics.get(habit.id)?.weeklyConsistency ?? habit.percentage}%</b>
                       </button>
                     ))}
                   </div>
@@ -839,8 +859,8 @@ export function ReferenceDashboard({
                     {goals.slice(0, 4).map((goal) => (
                       <button type="button" className="dashboard-goal-row" key={goal.id} onClick={onOpenGoals}>
                         <span><strong>{goal.title}</strong><small>{goal.targetDate ? `Target ${formatKenyaDate(new Date(goal.targetDate))}` : 'No target date set'}</small></span>
-                        <b>{goal.percentage}%</b>
-                        <span className="goal-track"><i style={{ width: `${Math.max(0, Math.min(100, goal.percentage))}%` }} /></span>
+                        <b>{getGoalProgress(goal, finance.contributions)}%</b>
+                        <span className="goal-track"><i style={{ width: `${getGoalProgress(goal, finance.contributions)}%` }} /></span>
                       </button>
                     ))}
                   </div>
@@ -851,15 +871,15 @@ export function ReferenceDashboard({
                 {financeHasData ? (
                   <>
                     <div className="finance-topline">
-                      <div><small>Current balance</small><strong>{finance.currency} {finance.currentSavings}</strong></div>
+                      <div><small>Current balance</small><strong>{finance.currency} {financeSummary.currentBalance.toLocaleString()}</strong></div>
                       <div className="finance-chart" aria-label="Income trend">
                         {financeChart ? <svg viewBox="0 0 170 58" role="img" aria-label="Recorded financial trend"><path className="chart-fill" d={financeChart.areaPath} /><path className="chart-line" d={financeChart.linePath} /><circle cx={financeChart.last.x} cy={financeChart.last.y} r="3" /></svg> : <span className="finance-chart-empty">No trend data yet</span>}
                       </div>
                     </div>
                     <div className="finance-breakdown">
-                      <span><i className="dot income" /> Income <b>{finance.currency} {finance.income}</b></span>
-                      <span><i className="dot expense" /> Expenses <b>{finance.currency} {finance.expenses}</b></span>
-                      <span><i className="dot savings" /> Savings <b>{finance.currency} {finance.savings}</b></span>
+                      <span><i className="dot income" /> Income <b>{finance.currency} {financeSummary.income.toLocaleString()}</b></span>
+                      <span><i className="dot expense" /> Expenses <b>{finance.currency} {financeSummary.expenses.toLocaleString()}</b></span>
+                      <span><i className="dot savings" /> Savings <b>{finance.currency} {financeSummary.savings.toLocaleString()}</b></span>
                     </div>
                   </>
                 ) : <div className="dashboard-empty"><span><Wallet size={20} /></span><p>No financial activity yet. Record an income or expense to see your overview.</p></div>}
@@ -876,6 +896,7 @@ export function ReferenceDashboard({
               notificationCount={notificationCount}
               onSelectTab={onSelectTab}
               onToggleTask={onToggleTask}
+              onToggleHabitToday={onToggleHabitToday}
               onOpenSearch={onOpenSearch}
               onOpenNotifications={onOpenNotifications}
               onOpenAssistant={onOpenAssistant}

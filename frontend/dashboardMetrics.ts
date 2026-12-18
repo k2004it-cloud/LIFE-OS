@@ -1,5 +1,6 @@
 import { getKenyaDateKey } from './kenyaTime';
 import type { Habit, Task } from './types';
+import { getHabitAnalytics, getTaskDueAtOnDate, isTaskCompletedOnDate, isTaskDueOnDate } from './data/moduleMetrics';
 
 export interface DailyProgress {
   completed: number;
@@ -19,12 +20,9 @@ function getValidDueDate(task: Task): Date | null {
 
 export function getDailyProgress(tasks: Task[], habits: Habit[], now: Date): DailyProgress {
   const todayKey = getKenyaDateKey(now);
-  const tasksDueToday = tasks.filter((task) => {
-    const dueDate = getValidDueDate(task);
-    return dueDate !== null && getKenyaDateKey(dueDate) === todayKey;
-  });
-  const completedTasks = tasksDueToday.filter((task) => task.completed).length;
-  const completedHabits = habits.filter((habit) => habit.completedToday).length;
+  const tasksDueToday = tasks.filter((task) => isTaskDueOnDate(task, todayKey));
+  const completedTasks = tasksDueToday.filter((task) => isTaskCompletedOnDate(task, todayKey)).length;
+  const completedHabits = habits.filter((habit) => getHabitAnalytics(habit, now).completedToday).length;
   const total = tasksDueToday.length + habits.length;
   const completed = completedTasks + completedHabits;
 
@@ -40,8 +38,11 @@ export function getDailyProgress(tasks: Task[], habits: Habit[], now: Date): Dai
 }
 
 function getUrgencyRank(task: Task, now: Date): number {
-  const dueDate = getValidDueDate(task);
-  if (!dueDate) return task.priority === 'High' ? 2 : 4;
+  const dueDate = task.recurrence && task.recurrence !== 'none'
+    ? getTaskDueAtOnDate(task, getKenyaDateKey(now))
+    : getValidDueDate(task);
+  if (task.recurrence && task.recurrence !== 'none' && !dueDate) return 3;
+  if (!dueDate) return task.priority === 'Urgent' ? 1 : task.priority === 'High' ? 2 : 4;
   if (dueDate.getTime() < now.getTime()) return 0;
   if (getKenyaDateKey(dueDate) === getKenyaDateKey(now)) return 1;
   if (dueDate.getTime() - now.getTime() <= 7 * 24 * 60 * 60 * 1000) return 2;
@@ -49,14 +50,21 @@ function getUrgencyRank(task: Task, now: Date): number {
 }
 
 export function getPriorityTasks(tasks: Task[], now: Date, limit = 5): Task[] {
+  const todayKey = getKenyaDateKey(now);
   return tasks
-    .filter((task) => !task.completed)
+    .filter((task) => !isTaskCompletedOnDate(task, todayKey))
     .sort((left, right) => {
       const urgencyDifference = getUrgencyRank(left, now) - getUrgencyRank(right, now);
       if (urgencyDifference) return urgencyDifference;
 
-      const leftPriority = left.priority === 'High' ? 0 : left.priority === 'Normal' ? 1 : 2;
-      const rightPriority = right.priority === 'High' ? 0 : right.priority === 'Normal' ? 1 : 2;
+      const priorityRank = (priority: Task['priority']) => {
+        if (priority === 'Urgent') return 0;
+        if (priority === 'High') return 1;
+        if (priority === 'Medium' || priority === 'Normal') return 2;
+        return 3;
+      };
+      const leftPriority = priorityRank(left.priority);
+      const rightPriority = priorityRank(right.priority);
       if (leftPriority !== rightPriority) return leftPriority - rightPriority;
 
       return (getValidDueDate(left)?.getTime() ?? Number.POSITIVE_INFINITY)
