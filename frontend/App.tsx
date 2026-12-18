@@ -16,6 +16,7 @@ import { CalendarEvent, FinancialData, Goal, Habit, LifeProfile, NavItem, Task }
 import { AuthModal } from './components/AuthModal';
 import {
   AuthUser,
+  RegistrationResult,
   getState,
   getStoredAuth,
   login,
@@ -299,10 +300,12 @@ export default function App() {
     completeAuthentication(result.token, result.user);
   };
 
-  const handleRegister = async (name: string, email: string, password: string, profileAnswers: LifeProfile) => {
+  const handleRegister = async (name: string, email: string, password: string, profileAnswers: LifeProfile): Promise<RegistrationResult> => {
     const result = await register(name, email, password, profileAnswers);
+    if (result.kind === 'confirmation-required') return result;
     setProfile(profileAnswers);
     completeAuthentication(result.token, result.user);
+    return result;
   };
 
   const handleLogout = () => {

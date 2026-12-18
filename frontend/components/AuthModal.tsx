@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
 import { LockKeyhole, Sparkles, UserPlus } from 'lucide-react';
+import type { RegistrationResult } from '../api';
 import { LifeProfile } from '../types';
 
 interface AuthModalProps {
   isOpen: boolean;
   onLogin: (email: string, password: string) => Promise<void>;
-  onRegister: (name: string, email: string, password: string, profile: LifeProfile) => Promise<void>;
+  onRegister: (name: string, email: string, password: string, profile: LifeProfile) => Promise<RegistrationResult>;
 }
 
 const emptyProfile: LifeProfile = {
@@ -19,6 +20,8 @@ const emptyProfile: LifeProfile = {
   onboardingComplete: true,
 };
 
+const confirmationNotice = 'Account created successfully. Email confirmation is required before signing in. If SMTP is not configured, you will not receive the confirmation email. Configure SMTP or disable email confirmation in Supabase Auth settings, then sign in.';
+
 export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onLogin, onRegister }) => {
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const [step, setStep] = useState<'account' | 'profile'>('account');
@@ -27,6 +30,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onLogin, onRegiste
   const [password, setPassword] = useState('');
   const [profile, setProfile] = useState<LifeProfile>(emptyProfile);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [registrationComplete, setRegistrationComplete] = useState(false);
   const [busy, setBusy] = useState(false);
 
   if (!isOpen) return null;
@@ -42,7 +47,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onLogin, onRegiste
           setBusy(false);
           return;
         }
-        await onRegister(name, email, password, profile);
+        const result = await onRegister(name, email, password, profile);
+        if (result.kind === 'confirmation-required') {
+          setRegistrationComplete(true);
+          setNotice(confirmationNotice);
+        }
       } else {
         await onLogin(email, password);
       }
@@ -66,7 +75,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onLogin, onRegiste
     setBusy(true);
     setError('');
     try {
-      await onRegister(name, email, password, { ...emptyProfile, onboardingComplete: false });
+      const result = await onRegister(name, email, password, { ...emptyProfile, onboardingComplete: false });
+      if (result.kind === 'confirmation-required') {
+        setRegistrationComplete(true);
+        setNotice(confirmationNotice);
+      }
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Unable to create your account.');
     } finally {
@@ -183,17 +196,22 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onLogin, onRegiste
           )}
 
           {error && <p role="alert" className="rounded-lg bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700">{error}</p>}
-          <button type="submit" disabled={busy} className="w-full rounded-xl bg-blue-600 px-4 py-3 text-sm font-bold text-white disabled:opacity-50">
-            {busy ? 'Please wait...' : mode === 'login' ? 'Sign in' : step === 'account' ? 'Continue to personal questions' : 'Finish setup'}
+          {notice && <p role="status" className="rounded-lg bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800">{notice}</p>}
+          <button type="submit" disabled={busy || registrationComplete} className="w-full rounded-xl bg-blue-600 px-4 py-3 text-sm font-bold text-white disabled:opacity-50">
+            {busy ? 'Please wait...' : registrationComplete ? 'Account created' : mode === 'login' ? 'Sign in' : step === 'account' ? 'Continue to personal questions' : 'Finish setup'}
           </button>
         </form>
 
-        {mode === 'register' && step === 'profile' ? (
+        {registrationComplete ? (
+          <button type="button" className="mt-4 w-full text-center text-xs font-bold text-blue-600" onClick={() => { setMode('login'); setStep('account'); setError(''); setNotice(''); setRegistrationComplete(false); }}>
+            Back to sign in
+          </button>
+        ) : mode === 'register' && step === 'profile' ? (
           <button type="button" disabled={busy} className="mt-3 w-full text-center text-xs font-bold text-slate-500 disabled:opacity-50" onClick={() => void skipProfile()}>
             Skip for now
           </button>
         ) : (
-          <button type="button" className="mt-4 w-full text-center text-xs font-bold text-blue-600" onClick={() => { setMode(mode === 'login' ? 'register' : 'login'); setStep('account'); setError(''); }}>
+          <button type="button" className="mt-4 w-full text-center text-xs font-bold text-blue-600" onClick={() => { setMode(mode === 'login' ? 'register' : 'login'); setStep('account'); setError(''); setNotice(''); setRegistrationComplete(false); }}>
             {mode === 'login' ? 'New here? Create an account' : 'Already have an account? Sign in'}
           </button>
         )}

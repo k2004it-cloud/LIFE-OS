@@ -14,6 +14,10 @@ export interface AuthUser {
   email: string;
 }
 
+export type RegistrationResult =
+  | { kind: 'authenticated'; token: string; user: AuthUser }
+  | { kind: 'confirmation-required' };
+
 function getClient(): SupabaseClient {
   const url = import.meta.env.VITE_SUPABASE_URL;
   const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
@@ -47,18 +51,21 @@ export function getStoredAuth(): Promise<{ token: string; user: AuthUser } | nul
   })();
 }
 
-export async function register(name: string, email: string, password: string, profile?: LifeProfile) {
+export async function register(
+  name: string,
+  email: string,
+  password: string,
+  profile?: LifeProfile,
+): Promise<RegistrationResult> {
   const { data, error } = await getClient().auth.signUp({
     email,
     password,
     options: { data: { name, lifeos_profile: profile } },
   });
   if (error) throw error;
-  if (!data.session) {
-    throw new Error('Account created. Check your email to confirm the address, then sign in.');
-  }
   if (!data.user) throw new Error('Account was created, but Supabase did not return the account details.');
-  return { token: data.session.access_token, user: mapUser(data.user) };
+  if (!data.session) return { kind: 'confirmation-required' };
+  return { kind: 'authenticated', token: data.session.access_token, user: mapUser(data.user) };
 }
 
 export async function login(email: string, password: string) {
