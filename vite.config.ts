@@ -29,6 +29,7 @@ export default defineConfig(() => {
         },
         workbox: {
           globPatterns: ['**/*.{js,css,html,ico,png,svg,webp}'],
+          globIgnores: ['**/assets/aistudio/image_7bce2911.png'],
         },
       }),
     ],
