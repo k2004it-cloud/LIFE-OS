@@ -44,7 +44,7 @@ export function InstallPwaButton() {
   if (!installPrompt && !installError) return null;
 
   return (
-    <div className="fixed bottom-4 right-4 z-[65] flex flex-col items-end gap-2">
+    <div className="fixed bottom-16 right-4 z-[65] flex flex-col items-end gap-2">
       {installError && <p role="alert" className="max-w-xs rounded-lg bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 shadow">{installError}</p>}
       {installPrompt && (
         <button type="button" onClick={() => void installApp()} className="inline-flex items-center gap-2 rounded-full bg-blue-600 px-4 py-3 text-sm font-bold text-white shadow-xl hover:bg-blue-700">

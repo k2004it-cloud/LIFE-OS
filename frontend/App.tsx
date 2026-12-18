@@ -330,7 +330,7 @@ export default function App() {
         </div>
       )}
       {persistenceError && (
-        <div className="fixed bottom-4 left-1/2 z-[80] -translate-x-1/2 rounded-xl bg-rose-600 px-4 py-2 text-xs font-bold text-white shadow-xl" role="alert">
+        <div className="fixed bottom-16 left-1/2 z-[80] -translate-x-1/2 rounded-xl bg-rose-600 px-4 py-2 text-xs font-bold text-white shadow-xl" role="alert">
           {persistenceError}
         </div>
       )}

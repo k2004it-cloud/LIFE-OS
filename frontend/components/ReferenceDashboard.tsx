@@ -708,7 +708,7 @@ export function ReferenceDashboard({
       </div>
 
       <footer className="lifeos-footer">
-        A product of <span>NextMind Technologies</span>
+        LifeOS is a product of <span>NextMind Technologies</span>
       </footer>
     </main>
   );
