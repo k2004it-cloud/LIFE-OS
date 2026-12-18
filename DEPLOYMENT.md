@@ -2,13 +2,14 @@
 
 The app is prepared for Supabase Auth, a row-level-security-protected Supabase table, and Vercel API functions. No project credentials are included in source control.
 
-## 1. Configure Supabase for production
+## 1. Configure Supabase and Gemini for production
 
 1. Create a Supabase project and save its project URL and publishable/anon key.
-2. Open **SQL Editor**, run [`supabase/schema.sql`](./supabase/schema.sql).
-3. In **Authentication → URL Configuration**, set the Site URL to your production Vercel URL and add that same URL to the redirect allow list. The default `.vercel.app` address is fine; no custom domain is needed.
-4. To let users create an account with name, email, and password and then sign in without an email or domain, turn off **Confirm email** under **Authentication → Providers → Email**. With this disabled, signup creates the account without an email-confirmation step. If confirmation remains enabled, Supabase will require SMTP delivery before users can sign in.
-5. Copy the project URL and the server-side service-role key. Treat the service-role key as a secret; it bypasses row-level security.
+2. Create a Gemini API key in Google AI Studio. Keep it private; LifeOS sends relevant chat context to Google to generate replies.
+3. Open **SQL Editor**, run [`supabase/schema.sql`](./supabase/schema.sql).
+4. In **Authentication → URL Configuration**, set the Site URL to your production Vercel URL and add that same URL to the redirect allow list. The default `.vercel.app` address is fine; no custom domain is needed.
+5. To let users create an account with name, email, and password and then sign in without an email or domain, turn off **Confirm email** under **Authentication → Providers → Email**. With this disabled, signup creates the account without an email-confirmation step. If confirmation remains enabled, Supabase will require SMTP delivery before users can sign in.
+6. Copy the project URL and the server-side service-role key. Treat the service-role key as a secret; it bypasses row-level security.
 
 ## 2. Deploy to Vercel
 
@@ -20,6 +21,8 @@ The app is prepared for Supabase Auth, a row-level-security-protected Supabase t
    - `VITE_SUPABASE_ANON_KEY`
    - `SUPABASE_URL`
    - `SUPABASE_SERVICE_ROLE_KEY`
+   - `GEMINI_API_KEY`
+   - `GEMINI_MODEL` (optional; defaults to `gemini-2.5-flash`)
 5. Apply them to the Production environment, then redeploy after adding or changing them.
 6. Test registration, sign-in, saving data, AI chat, and sign-out on the deployed site.
 
@@ -39,4 +42,4 @@ Never put `SUPABASE_SERVICE_ROLE_KEY` in a `VITE_` variable, client code, or a p
 
 - Supabase Auth owns accounts and sessions; application state is stored as one JSONB row per user, protected by RLS.
 - Existing accounts and data in `backend/data/` are not migrated automatically. Export/import them only if they contain real user data you need to keep.
-- AI chat uses built-in rule-based recommendations. It does not call an external model or require a model API key.
+- AI chat uses Gemini 2.5 Flash by default through the server-side API. It sends task, habit, and goal summaries; financial summaries are sent only when the user asks a finance-related question. Keep `GEMINI_API_KEY` server-only and review Google AI Studio's current quota and billing requirements.

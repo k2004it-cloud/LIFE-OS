@@ -1,6 +1,6 @@
 import { IncomingMessage, ServerResponse } from 'node:http';
-import { getLifeOsAnswer } from '../../backend/ai';
-import { getAuthenticatedUserId, getUserState } from '../../backend/supabase';
+import { AIServiceError, getLifeOsAnswer, MAX_AI_MESSAGE_LENGTH } from '../../backend/ai';
+import { AuthenticationError, getAuthenticatedUserId, getUserState } from '../../backend/supabase';
 
 interface ApiRequest extends IncomingMessage {
   body?: { message?: unknown };
@@ -21,6 +21,10 @@ export default async function chat(request: ApiRequest, response: ApiResponse) {
     response.status(400).json({ error: 'Enter a message.' });
     return;
   }
+  if (message.length > MAX_AI_MESSAGE_LENGTH) {
+    response.status(400).json({ error: `Message must be ${MAX_AI_MESSAGE_LENGTH} characters or fewer.` });
+    return;
+  }
   const authorization = request.headers.authorization ?? '';
   const accessToken = authorization.startsWith('Bearer ') ? authorization.slice(7) : '';
   if (!accessToken) {
@@ -30,11 +34,17 @@ export default async function chat(request: ApiRequest, response: ApiResponse) {
   try {
     const userId = await getAuthenticatedUserId(accessToken);
     const state = await getUserState(userId);
-    response.status(200).json({ answer: getLifeOsAnswer(state, message) });
+    response.status(200).json({ answer: await getLifeOsAnswer(state, message) });
   } catch (error) {
     console.error('LifeOS AI request failed:', error);
-    response.status(500).json({
-      error: error instanceof Error ? error.message : 'Unable to process the AI request.',
-    });
+    const statusCode = error instanceof AIServiceError
+      ? error.statusCode
+      : error instanceof AuthenticationError
+        ? 401
+        : 500;
+    const message = error instanceof AIServiceError || error instanceof AuthenticationError
+      ? error.message
+      : 'Unable to process the AI request.';
+    response.status(statusCode).json({ error: message });
   }
 }

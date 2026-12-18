@@ -87,9 +87,12 @@ export const ExploreAIModal: React.FC<ExploreAIModalProps> = ({ isOpen, onClose,
             {busy && <div className="text-xs text-cyan-300">Thinking...</div>}
           </div>
           <form onSubmit={send} className="mt-4 flex gap-2">
-            <input ref={inputRef} value={message} onChange={(event) => setMessage(event.target.value)} placeholder="Ask for a task plan, habit tip, or budget review..." className="min-w-0 flex-1 rounded-xl border border-slate-700 bg-slate-900/70 px-3.5 py-2.5 text-xs text-white placeholder:text-slate-500 focus:border-cyan-400 focus:outline-none" />
+            <input ref={inputRef} value={message} maxLength={2000} onChange={(event) => setMessage(event.target.value)} placeholder="Ask for a task plan, habit tip, or budget review..." className="min-w-0 flex-1 rounded-xl border border-slate-700 bg-slate-900/70 px-3.5 py-2.5 text-xs text-white placeholder:text-slate-500 focus:border-cyan-400 focus:outline-none" />
             <button type="submit" disabled={!message.trim() || busy} aria-label="Send message" className="flex h-10 w-10 items-center justify-center rounded-xl bg-cyan-500 text-slate-950 disabled:opacity-50"><Send size={16} /></button>
           </form>
+          <p className="mt-2 text-[10px] leading-4 text-slate-400">
+            Powered by Google Gemini. Relevant LifeOS data may be sent to Google to answer; avoid sharing highly sensitive details.
+          </p>
         </div>
       </div>
     </div>

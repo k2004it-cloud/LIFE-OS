@@ -1,12 +1,6 @@
 import { env } from 'node:process';
 import { createClient } from '@supabase/supabase-js';
-import {
-  INITIAL_EVENTS,
-  INITIAL_FINANCE,
-  INITIAL_GOALS,
-  INITIAL_HABITS,
-  INITIAL_TASKS,
-} from '../frontend/data/mockData';
+import { createEmptyWorkspaceState } from '../frontend/data/emptyState';
 
 export interface LifeState {
   tasks: unknown[];
@@ -15,6 +9,13 @@ export interface LifeState {
   goals: unknown[];
   finance: unknown;
   profile: Record<string, unknown>;
+}
+
+export class AuthenticationError extends Error {
+  constructor() {
+    super('Authentication required.');
+    this.name = 'AuthenticationError';
+  }
 }
 
 function getAdminClient() {
@@ -30,7 +31,7 @@ function getAdminClient() {
 
 export async function getAuthenticatedUserId(accessToken: string): Promise<string> {
   const { data, error } = await getAdminClient().auth.getUser(accessToken);
-  if (error || !data.user) throw new Error('Authentication required.');
+  if (error || !data.user) throw new AuthenticationError();
   return data.user.id;
 }
 
@@ -42,21 +43,9 @@ export async function getUserState(userId: string): Promise<LifeState> {
     .maybeSingle();
   if (error) throw error;
   if (data?.state) return data.state as LifeState;
+  const emptyState = createEmptyWorkspaceState();
   return {
-    tasks: INITIAL_TASKS,
-    events: INITIAL_EVENTS,
-    habits: INITIAL_HABITS,
-    goals: INITIAL_GOALS,
-    finance: INITIAL_FINANCE,
-    profile: {
-      ageRange: '',
-      role: '',
-      primaryGoal: '',
-      biggestChallenge: '',
-      dailyRhythm: '',
-      supportAreas: [],
-      preferredCheckIn: '',
-      onboardingComplete: false,
-    },
+    ...emptyState,
+    profile: { ...emptyState.profile },
   };
 }

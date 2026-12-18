@@ -1,7 +1,7 @@
 import dotenv from 'dotenv';
 import express from 'express';
-import { getLifeOsAnswer } from './ai';
-import { getAuthenticatedUserId, getUserState } from './supabase';
+import { AIServiceError, getLifeOsAnswer, MAX_AI_MESSAGE_LENGTH } from './ai';
+import { AuthenticationError, getAuthenticatedUserId, getUserState } from './supabase';
 
 dotenv.config({ path: '.env.local' });
 dotenv.config();
@@ -21,6 +21,10 @@ app.post('/api/ai/chat', async (request, response) => {
       response.status(400).json({ error: 'Enter a message.' });
       return;
     }
+    if (message.length > MAX_AI_MESSAGE_LENGTH) {
+      response.status(400).json({ error: `Message must be ${MAX_AI_MESSAGE_LENGTH} characters or fewer.` });
+      return;
+    }
     const authorization = request.header('authorization') ?? '';
     const accessToken = authorization.startsWith('Bearer ') ? authorization.slice(7) : '';
     if (!accessToken) {
@@ -29,12 +33,18 @@ app.post('/api/ai/chat', async (request, response) => {
     }
     const userId = await getAuthenticatedUserId(accessToken);
     const state = await getUserState(userId);
-    response.json({ answer: getLifeOsAnswer(state, message) });
+    response.json({ answer: await getLifeOsAnswer(state, message) });
   } catch (error) {
     console.error('LifeOS AI request failed:', error);
-    response.status(500).json({
-      error: error instanceof Error ? error.message : 'Unable to process the AI request.',
-    });
+    const statusCode = error instanceof AIServiceError
+      ? error.statusCode
+      : error instanceof AuthenticationError
+        ? 401
+        : 500;
+    const message = error instanceof AIServiceError || error instanceof AuthenticationError
+      ? error.message
+      : 'Unable to process the AI request.';
+    response.status(statusCode).json({ error: message });
   }
 });
 
