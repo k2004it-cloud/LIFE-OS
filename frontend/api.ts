@@ -62,6 +62,9 @@ export async function register(
     password,
     options: { data: { name, lifeos_profile: profile } },
   });
+  if (error?.code === 'over_email_send_rate_limit') {
+    throw new Error('Supabase temporarily blocked signup because its email sending limit was reached. Wait before retrying, configure custom SMTP in Supabase Auth settings, or disable email confirmation if you do not need it.');
+  }
   if (error) throw error;
   if (!data.user) throw new Error('Account was created, but Supabase did not return the account details.');
   if (!data.session) return { kind: 'confirmation-required' };
