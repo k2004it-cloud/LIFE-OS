@@ -11,7 +11,7 @@ export default defineConfig(() => {
       tailwindcss(),
       VitePWA({
         registerType: 'autoUpdate',
-        includeAssets: ['pwa-192.png', 'pwa-512.png', 'apple-touch-icon.png', 'lifeos-background-high-quality.webp'],
+        includeAssets: ['pwa-192.png', 'pwa-512.png', 'apple-touch-icon.png', 'lifeos-logo.svg', 'lifeos-background-high-quality.webp'],
         manifest: {
           name: 'LifeOS - Live Smarter. Achieve More.',
           short_name: 'LifeOS',

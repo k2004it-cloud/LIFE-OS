@@ -21,32 +21,7 @@ export const NotificationsModal: React.FC<NotificationsModalProps> = ({
   onClose,
   onClearAll,
 }) => {
-  const [notifications, setNotifications] = React.useState<NotificationItem[]>([
-    {
-      id: 'notif-1',
-      title: 'Upcoming Lecture in 30 Mins',
-      description: 'Lecture: Communication is scheduled for 08:00 - 10:00.',
-      time: '10m ago',
-      type: 'calendar',
-      read: false,
-    },
-    {
-      id: 'notif-2',
-      title: 'Daily Habit Momentum',
-      description: 'Drink Water is at 85% today. Keep your 21-day streak alive!',
-      time: '1h ago',
-      type: 'habit',
-      read: false,
-    },
-    {
-      id: 'notif-3',
-      title: 'Monthly Savings Milestone',
-      description: 'You saved KSh 12,450 this month (+12% growth). Outstanding work!',
-      time: '3h ago',
-      type: 'finance',
-      read: false,
-    },
-  ]);
+  const [notifications] = React.useState<NotificationItem[]>([]);
 
   React.useEffect(() => {
     if (!isOpen) return;
@@ -60,7 +35,6 @@ export const NotificationsModal: React.FC<NotificationsModalProps> = ({
   if (!isOpen) return null;
 
   const markAllRead = () => {
-    setNotifications(notifications.map((n) => ({ ...n, read: true })));
     onClearAll();
   };
 
@@ -83,12 +57,14 @@ export const NotificationsModal: React.FC<NotificationsModalProps> = ({
           </div>
 
           <div className="flex items-center gap-2">
-            <button
-              onClick={markAllRead}
-              className="text-xs text-blue-600 hover:text-blue-700 font-semibold cursor-pointer"
-            >
-              Mark all read
-            </button>
+            {notifications.some((item) => !item.read) && (
+              <button
+                onClick={markAllRead}
+                className="text-xs text-blue-600 hover:text-blue-700 font-semibold cursor-pointer"
+              >
+                Mark all read
+              </button>
+            )}
             <button
               onClick={onClose}
               className="p-1 rounded-full text-slate-400 hover:text-slate-600 cursor-pointer"
@@ -99,7 +75,7 @@ export const NotificationsModal: React.FC<NotificationsModalProps> = ({
         </div>
 
         <div className="divide-y divide-slate-100 max-h-96 overflow-y-auto">
-          {notifications.map((item) => (
+          {notifications.length ? notifications.map((item) => (
             <div
               key={item.id}
               className={`p-3.5 hover:bg-slate-50 transition-colors flex gap-3 ${
@@ -122,7 +98,7 @@ export const NotificationsModal: React.FC<NotificationsModalProps> = ({
                 </p>
               </div>
             </div>
-          ))}
+          )) : <p className="p-6 text-center text-xs text-slate-500">You are all caught up. New notifications will appear here.</p>}
         </div>
       </div>
     </div>

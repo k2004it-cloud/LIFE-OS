@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
 import { Search, Bell, Maximize2, Minimize2, ChevronDown, CheckCircle, Sparkles, ShieldCheck } from 'lucide-react';
+import { getInitials } from '../userDisplay';
+import { LifeOSLogo } from './LifeOSLogo';
 
 interface HeaderProps {
   onOpenSearch: () => void;
@@ -14,7 +16,7 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenSearch,
   onOpenNotifications,
   notificationCount,
-  userName = 'Vitalis',
+  userName = 'LifeOS user',
   userRole = 'Premium User',
   onOpenProfile,
 }) => {
@@ -35,13 +37,12 @@ export const Header: React.FC<HeaderProps> = ({
   return (
     <header className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 py-4 px-2 lg:px-4">
       {/* Title & Slogan */}
-      <div>
-        <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-[#0f1f45]">
-          LifeOS
-        </h1>
-        <p className="text-xs sm:text-sm font-medium text-slate-500">
-          Live Smarter. Achieve More.
-        </p>
+      <div className="flex items-center gap-3">
+        <LifeOSLogo size={40} />
+        <div>
+          <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-[#0f1f45]">LifeOS</h1>
+          <p className="text-xs sm:text-sm font-medium text-slate-500">Live Smarter. Achieve More.</p>
+        </div>
       </div>
 
       {/* Center Search Bar */}
@@ -92,21 +93,16 @@ export const Header: React.FC<HeaderProps> = ({
         {/* User Profile Pill */}
         <div
           onClick={onOpenProfile}
+          role="button"
+          tabIndex={0}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' || event.key === ' ') onOpenProfile();
+          }}
           className="flex items-center gap-3 pl-1 pr-3 py-1 bg-white/80 hover:bg-white rounded-full border border-blue-100/80 shadow-sm cursor-pointer transition-all duration-200"
         >
           <div className="relative">
-            {/* Vitalis User Avatar with smiling portrait */}
-            <div className="w-9 h-9 rounded-full overflow-hidden ring-2 ring-blue-500/30 bg-gradient-to-tr from-amber-700 to-amber-900 flex items-center justify-center shadow-inner">
-              <img
-                src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=160&h=160&q=80"
-                alt="Vitalis"
-                className="w-full h-full object-cover"
-                onError={(e) => {
-                  // Fallback avatar container
-                  e.currentTarget.style.display = 'none';
-                }}
-              />
-              <span className="text-white text-xs font-bold uppercase select-none">VK</span>
+            <div className="w-9 h-9 rounded-full ring-2 ring-blue-500/30 bg-blue-600 flex items-center justify-center shadow-inner">
+              <span className="text-white text-xs font-bold uppercase select-none">{getInitials(userName)}</span>
             </div>
             {/* Green Online status dot */}
             <span className="absolute bottom-0 right-0 w-2.5 h-2.5 bg-emerald-500 rounded-full ring-2 ring-white" />

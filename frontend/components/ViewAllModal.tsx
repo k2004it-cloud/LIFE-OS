@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { X, Plus, Calendar, CheckSquare, Flame, CreditCard, Trash2, Check, Bell, Target } from 'lucide-react';
 import { Task, CalendarEvent, Habit, FinancialData, Goal, Priority } from '../types';
 import { findOverlappingEvent, validateEventTime } from '../calendarValidation';
+import { getKenyaDateKey } from '../kenyaTime';
 
 export type ModalType = 'calendar' | 'tasks' | 'habits' | 'finance' | 'goals' | null;
 
@@ -62,7 +63,7 @@ export const ViewAllModal: React.FC<ViewAllModalProps> = ({
   const [newEventStart, setNewEventStart] = useState('10:00');
   const [newEventEnd, setNewEventEnd] = useState('11:00');
   const [newEventColor, setNewEventColor] = useState<'blue' | 'green' | 'purple' | 'orange'>('blue');
-  const [newEventDate, setNewEventDate] = useState(new Date().toISOString().slice(0, 10));
+  const [newEventDate, setNewEventDate] = useState(getKenyaDateKey());
   const [eventFormError, setEventFormError] = useState('');
   const [newHabitName, setNewHabitName] = useState('');
   const [editingTaskId, setEditingTaskId] = useState<string | null>(null);

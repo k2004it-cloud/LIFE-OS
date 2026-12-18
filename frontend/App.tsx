@@ -5,13 +5,7 @@ import { NotificationsModal } from './components/NotificationsModal';
 import { PremiumModal } from './components/PremiumModal';
 import { SearchModal } from './components/SearchModal';
 import { ModalType, ViewAllModal } from './components/ViewAllModal';
-import {
-  INITIAL_EVENTS,
-  INITIAL_FINANCE,
-  INITIAL_GOALS,
-  INITIAL_HABITS,
-  INITIAL_TASKS,
-} from './data/mockData';
+import { createEmptyFinance, createEmptyProfile } from './data/emptyState';
 import { CalendarEvent, FinancialData, Goal, Habit, LifeProfile, NavItem, Task } from './types';
 import { AuthModal } from './components/AuthModal';
 import { InstallPwaButton } from './components/InstallPwaButton';
@@ -60,36 +54,37 @@ export default function App() {
   const [isLoadingState, setIsLoadingState] = useState(false);
   const [persistenceError, setPersistenceError] = useState('');
   const [currentTab, setCurrentTab] = useState<NavItem>('Dashboard');
-  const [tasks, setTasks] = useState<Task[]>(INITIAL_TASKS);
-  const [events, setEvents] = useState<CalendarEvent[]>(INITIAL_EVENTS);
-  const [habits, setHabits] = useState<Habit[]>(INITIAL_HABITS);
-  const [goals, setGoals] = useState(INITIAL_GOALS);
-  const [finance, setFinance] = useState(INITIAL_FINANCE);
-  const [profile, setProfile] = useState<LifeProfile>({
-    ageRange: '',
-    role: '',
-    primaryGoal: '',
-    biggestChallenge: '',
-    dailyRhythm: '',
-    supportAreas: [],
-    preferredCheckIn: '',
-    onboardingComplete: false,
-  });
+  const [tasks, setTasks] = useState<Task[]>([]);
+  const [events, setEvents] = useState<CalendarEvent[]>([]);
+  const [habits, setHabits] = useState<Habit[]>([]);
+  const [goals, setGoals] = useState<Goal[]>([]);
+  const [finance, setFinance] = useState<FinancialData>(createEmptyFinance);
+  const [profile, setProfile] = useState<LifeProfile>(createEmptyProfile);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
   const [isExploreAIOpen, setIsExploreAIOpen] = useState(false);
   const [isPremiumOpen, setIsPremiumOpen] = useState(false);
   const [viewAllModalType, setViewAllModalType] = useState<ModalType>(null);
-  const [notificationCount, setNotificationCount] = useState(3);
+  const [notificationCount, setNotificationCount] = useState(0);
   const [activeReminderTask, setActiveReminderTask] = useState<Task | null>(null);
   const audioContextRef = useRef<AudioContext | null>(null);
   const alertedTaskIdsRef = useRef(new Set<string>());
+
+  const resetWorkspace = () => {
+    setTasks([]);
+    setEvents([]);
+    setHabits([]);
+    setGoals([]);
+    setFinance(createEmptyFinance());
+    setProfile(createEmptyProfile());
+  };
 
   useEffect(() => {
     let cancelled = false;
     getStoredAuth()
       .then((auth) => {
         if (cancelled || !auth) return;
+        setIsLoadingState(true);
         setAuthToken(auth.token);
         setAuthUser(auth.user);
       })
@@ -121,6 +116,7 @@ export default function App() {
       })
       .catch((error: unknown) => {
         if (!cancelled) {
+          resetWorkspace();
           setAuthToken(null);
           setAuthUser(null);
           setPersistenceError(error instanceof Error ? error.message : 'Unable to restore your workspace.');
@@ -292,6 +288,8 @@ export default function App() {
   };
 
   const completeAuthentication = (token: string, user: AuthUser) => {
+    resetWorkspace();
+    setIsLoadingState(true);
     setAuthToken(token);
     setAuthUser(user);
   };
@@ -302,17 +300,18 @@ export default function App() {
   };
 
   const handleRegister = async (name: string, email: string, password: string, profileAnswers: LifeProfile): Promise<RegistrationResult> => {
-    const result = await register(name, email, password, profileAnswers);
-    if (result.kind === 'created') setProfile(profileAnswers);
-    return result;
+    return register(name, email, password, profileAnswers);
   };
 
   const handleLogout = () => {
     if (!authToken) return;
     void logout(authToken)
       .then(() => {
+        resetWorkspace();
         setAuthToken(null);
         setAuthUser(null);
+        setIsLoadingState(false);
+        setCurrentTab('Dashboard');
       })
       .catch((error: unknown) => setPersistenceError(error instanceof Error ? error.message : 'Unable to sign out.'));
   };
@@ -356,6 +355,7 @@ export default function App() {
         onOpenFinance={() => setViewAllModalType('finance')}
         onOpenGoals={() => setViewAllModalType('goals')}
         profile={profile}
+        userName={authUser?.name ?? 'LifeOS user'}
         onUpdateProfile={handleUpdateProfile}
       />
 

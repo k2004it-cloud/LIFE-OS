@@ -12,7 +12,7 @@ export const PremiumModal: React.FC<PremiumModalProps> = ({ isOpen, onClose, use
   if (!isOpen) return null;
 
   const benefits = [
-    'Unlimited NextMind AI Life Assistant queries & daily morning plans',
+    'Unlimited LifeOS Assistant queries & daily morning plans',
     'Deep financial forecasting, automatic savings goals & expense tracking',
     'Smart calendar collision detection & autonomous time-blocking',
     'Extended habit analytics, trend forecasting & streak preservation',

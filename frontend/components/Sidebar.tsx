@@ -14,6 +14,7 @@ import {
   BrainCircuit,
 } from 'lucide-react';
 import { NavItem } from '../types';
+import { LifeOSLogo } from './LifeOSLogo';
 
 interface SidebarProps {
   currentTab: NavItem;
@@ -44,56 +45,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
       <div>
         {/* Brand Logo & Name */}
         <div className="flex flex-col items-center justify-center mb-8 px-2 cursor-pointer" onClick={() => onSelectTab('Dashboard')}>
-          <div className="relative mb-2">
-            {/* 3D Ring Orbit Logo with 'N' */}
-            <div className="w-16 h-16 relative flex items-center justify-center">
-              {/* Outer glowing orbital ring */}
-              <svg className="w-full h-full transform -rotate-12" viewBox="0 0 100 100" fill="none">
-                <ellipse
-                  cx="50"
-                  cy="50"
-                  rx="45"
-                  ry="24"
-                  stroke="url(#ringGradient)"
-                  strokeWidth="3.5"
-                  strokeDasharray="180 30"
-                  className="filter drop-shadow-[0_0_8px_rgba(0,180,255,0.7)]"
-                />
-                <circle cx="85" cy="40" r="3" fill="#00d8ff" className="animate-pulse" />
-                <circle cx="15" cy="58" r="2.5" fill="#3b82f6" />
-                <circle cx="78" cy="22" r="2" fill="#60a5fa" />
-                {/* Tech node dots */}
-                <rect x="70" y="16" width="3.5" height="3.5" fill="#00c8ff" rx="1" />
-                <rect x="76" y="10" width="3" height="3" fill="#60a5fa" rx="0.8" />
-                <rect x="83" y="15" width="2.5" height="2.5" fill="#38bdf8" rx="0.5" />
-                <defs>
-                  <linearGradient id="ringGradient" x1="0" y1="0" x2="100" y2="100" gradientUnits="userSpaceOnUse">
-                    <stop stopColor="#00c8ff" />
-                    <stop offset="0.5" stopColor="#2563eb" />
-                    <stop offset="1" stopColor="#00f2fe" />
-                  </linearGradient>
-                  <linearGradient id="nGradient" x1="20" y1="20" x2="80" y2="80" gradientUnits="userSpaceOnUse">
-                    <stop stopColor="#4facfe" />
-                    <stop offset="0.5" stopColor="#00f2fe" />
-                    <stop offset="1" stopColor="#1e40af" />
-                  </linearGradient>
-                </defs>
-              </svg>
-
-              {/* Bold stylized 3D 'N' in center */}
-              <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-                <span className="text-3xl font-black italic tracking-tighter bg-gradient-to-br from-cyan-300 via-sky-400 to-blue-700 bg-clip-text text-transparent drop-shadow-[0_2px_10px_rgba(30,144,255,0.8)]">
-                  N
-                </span>
-              </div>
-            </div>
-          </div>
-
-          <h1 className="text-xl font-extrabold tracking-tight bg-gradient-to-r from-blue-400 via-cyan-300 to-sky-200 bg-clip-text text-transparent">
-            NextMind
-          </h1>
+          <LifeOSLogo size={64} className="mb-2 rounded-2xl shadow-lg shadow-blue-500/30" />
+          <h1 className="text-xl font-extrabold tracking-tight text-white">LifeOS</h1>
           <p className="text-[10px] uppercase tracking-[0.25em] text-blue-300/80 font-medium mt-0.5">
-            think · connect · create
+            live smarter · achieve more
           </p>
         </div>
 
@@ -128,7 +83,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         </nav>
       </div>
 
-      {/* Bottom Promo: Powered by NextMind AI */}
+      {/* LifeOS assistant promotion */}
       <div className="mt-6 pt-4 border-t border-slate-800/60">
         <div className="relative rounded-2xl bg-gradient-to-b from-[#0e1d44]/90 to-[#07112c]/95 border border-cyan-500/20 p-3.5 text-center overflow-hidden group shadow-lg">
           {/* Subtle glowing backdrop */}
@@ -146,7 +101,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </div>
 
           <p className="text-[11px] text-blue-200/80 font-normal">Powered by</p>
-          <p className="text-sm font-bold text-white tracking-wide">NextMind AI</p>
+          <p className="text-sm font-bold text-white tracking-wide">LifeOS Assistant</p>
           <p className="text-[10px] text-slate-400 mt-0.5 leading-snug">
             Smarter Decisions.<br />A Better You.
           </p>

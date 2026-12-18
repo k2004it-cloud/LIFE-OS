@@ -7,7 +7,7 @@ interface AIAssistantCardProps {
 }
 
 export const AIAssistantCard: React.FC<AIAssistantCardProps> = ({
-  userName = 'Vitalis',
+  userName = 'there',
   onActionClick,
 }) => {
   const [inputText, setInputText] = useState('');
@@ -39,17 +39,17 @@ export const AIAssistantCard: React.FC<AIAssistantCardProps> = ({
       if (action === 'Plan my day') {
         setActiveSpeech({
           greeting: `“Here is your game plan:”`,
-          message: `You have 4 events today starting with Lecture: Communication at 08:00, and 3 priority tasks. Let's conquer the day!`,
+          message: 'Add your tasks and events in LifeOS, and I can help you organize a realistic plan for the day.',
         });
       } else if (action === 'Set a goal') {
         setActiveSpeech({
           greeting: `“Goal Assistant Active!”`,
-          message: `Your degree progress is at 75% and savings at 60%. What new milestone would you like to set?`,
+          message: 'Choose one outcome that matters to you, then break it into a small, measurable next step.',
         });
       } else if (action === 'Track spending') {
         setActiveSpeech({
           greeting: `“Financial Health Check:”`,
-          message: `Current balance is KSh 12,450 (+12% growth). Income was KSh 28,000 against KSh 15,550 in expenses. You're on track!`,
+          message: 'Add your income and expenses in LifeOS to begin tracking your finances.',
         });
       } else if (action === 'Give advice') {
         setActiveSpeech({
@@ -79,8 +79,8 @@ export const AIAssistantCard: React.FC<AIAssistantCardProps> = ({
     setTimeout(() => {
       setIsTyping(false);
       setActiveSpeech({
-        greeting: `“NextMind AI:”`,
-        message: `I've noted that! You're making solid progress on your daily habits (85% water, 92% exercise). Anything else you need help with?`,
+        greeting: `“LifeOS Assistant:”`,
+        message: 'I can help you plan, set goals, or track spending. Choose a quick action to get started.',
       });
     }, 800);
   };

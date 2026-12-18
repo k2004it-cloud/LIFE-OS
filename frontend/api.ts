@@ -1,11 +1,5 @@
 import { createClient, SupabaseClient, User } from '@supabase/supabase-js';
-import {
-  INITIAL_EVENTS,
-  INITIAL_FINANCE,
-  INITIAL_GOALS,
-  INITIAL_HABITS,
-  INITIAL_TASKS,
-} from './data/mockData';
+import { createEmptyWorkspaceState } from './data/emptyState';
 import { LifeProfile } from './types';
 
 export interface AuthUser {
@@ -34,10 +28,16 @@ function getClient(): SupabaseClient {
 }
 
 function mapUser(user: User): AuthUser {
+  const metadataName = user.user_metadata.name
+    ?? user.user_metadata.full_name
+    ?? user.user_metadata.display_name;
+  const emailName = user.email?.split('@')[0]?.trim();
   return {
     id: user.id,
     email: user.email ?? '',
-    name: String(user.user_metadata.name ?? user.email ?? 'LifeOS user'),
+    name: typeof metadataName === 'string' && metadataName.trim()
+      ? metadataName.trim()
+      : emailName || 'LifeOS user',
   };
 }
 
@@ -104,23 +104,7 @@ export async function getState<T>(_token: string): Promise<T> {
   if (data?.state) return data.state as T;
 
   const profile = session.user.user_metadata.lifeos_profile as LifeProfile | undefined;
-  return {
-    tasks: INITIAL_TASKS,
-    events: INITIAL_EVENTS,
-    habits: INITIAL_HABITS,
-    goals: INITIAL_GOALS,
-    finance: INITIAL_FINANCE,
-    profile: profile ?? {
-      ageRange: '',
-      role: '',
-      primaryGoal: '',
-      biggestChallenge: '',
-      dailyRhythm: '',
-      supportAreas: [],
-      preferredCheckIn: '',
-      onboardingComplete: false,
-    },
-  } as T;
+  return createEmptyWorkspaceState(profile) as T;
 }
 
 export async function saveState<T>(_token: string, state: T): Promise<T> {

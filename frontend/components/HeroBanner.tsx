@@ -7,7 +7,7 @@ interface HeroBannerProps {
 }
 
 export const HeroBanner: React.FC<HeroBannerProps> = ({
-  userName = 'Vitalis',
+  userName = 'there',
   quote = '“A organised mind builds a successful life.”',
 }) => {
   return (

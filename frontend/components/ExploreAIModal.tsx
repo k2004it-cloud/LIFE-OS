@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { X, BrainCircuit, Send } from 'lucide-react';
+import { X, Send } from 'lucide-react';
 import { aiChat } from '../api';
+import { LifeOSLogo } from './LifeOSLogo';
 
 interface ExploreAIModalProps {
   isOpen: boolean;
@@ -60,11 +61,9 @@ export const ExploreAIModal: React.FC<ExploreAIModalProps> = ({ isOpen, onClose,
         <div className="absolute top-0 right-0 w-64 h-64 bg-cyan-500/15 rounded-full blur-3xl pointer-events-none" />
         <div className="p-6 border-b border-slate-800 flex items-center justify-between relative z-10">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-blue-600 to-cyan-500 flex items-center justify-center text-white shadow-lg shadow-cyan-500/25">
-              <BrainCircuit className="w-6 h-6" />
-            </div>
+            <LifeOSLogo size={40} className="rounded-xl shadow-lg shadow-cyan-500/25" />
             <div>
-              <h3 id="assistant-title" className="text-lg font-extrabold tracking-tight">NextMind AI</h3>
+              <h3 id="assistant-title" className="text-lg font-extrabold tracking-tight">LifeOS Assistant</h3>
               <p className="text-xs text-cyan-300">Smarter Decisions. A Better You.</p>
             </div>
           </div>

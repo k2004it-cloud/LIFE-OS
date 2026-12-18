@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
-import { LockKeyhole, UserPlus } from 'lucide-react';
 import type { RegistrationResult } from '../api';
 import { LifeProfile } from '../types';
+import { LifeOSLogo } from './LifeOSLogo';
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -69,9 +69,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onLogin, onRegiste
     <div className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm" role="presentation">
       <div className="w-full max-w-lg rounded-3xl bg-white p-6 shadow-2xl" role="dialog" aria-modal="true" aria-labelledby="auth-title">
         <div className="mb-6 flex items-center gap-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-600 text-white">
-            {mode === 'login' ? <LockKeyhole size={21} /> : <UserPlus size={21} />}
-          </div>
+          <LifeOSLogo size={44} className="rounded-xl shadow-sm" />
           <div>
             <h2 id="auth-title" className="text-lg font-black text-slate-900">
               {mode === 'login' ? 'Welcome to LifeOS' : 'Create your LifeOS account'}
