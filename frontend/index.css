@@ -924,7 +924,7 @@ button:focus-visible {
   backdrop-filter: blur(12px);
   font-size: 14px;
   line-height: 1.4;
-  text-align: left;
+  text-align: center;
 }
 
 @media (min-width: 1450px) {
