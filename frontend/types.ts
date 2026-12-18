@@ -6,6 +6,8 @@ export interface Task {
   completed: boolean;
   priority?: Priority;
   dueTime?: string;
+  dueAt?: string;
+  reminderEnabled?: boolean;
 }
 
 export interface CalendarEvent {
@@ -15,6 +17,8 @@ export interface CalendarEvent {
   title: string;
   color: 'blue' | 'green' | 'purple' | 'orange';
   category?: string;
+  date?: string;
+  recurrence?: 'none' | 'daily' | 'weekly';
 }
 
 export interface Habit {
@@ -49,6 +53,17 @@ export interface ChatMessage {
   sender: 'assistant' | 'user';
   text: string;
   time: string;
+}
+
+export interface LifeProfile {
+  ageRange: string;
+  role: string;
+  primaryGoal: string;
+  biggestChallenge: string;
+  dailyRhythm: string;
+  supportAreas: string[];
+  preferredCheckIn: string;
+  onboardingComplete: boolean;
 }
 
 export type NavItem =
