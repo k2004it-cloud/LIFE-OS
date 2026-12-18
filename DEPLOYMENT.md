@@ -6,8 +6,8 @@ The app is prepared for Supabase Auth, a row-level-security-protected Supabase t
 
 1. Create a Supabase project and save its project URL and publishable/anon key.
 2. Open **SQL Editor**, run [`supabase/schema.sql`](./supabase/schema.sql).
-3. In **Authentication → URL Configuration**, set the Site URL to the eventual Vercel domain. Add the local URL `http://localhost:3000` and the Vercel production/preview URLs to the redirect allow list.
-4. Choose whether email confirmation should be required under **Authentication → Providers → Email**. With confirmation enabled, registration asks the user to confirm before signing in.
+3. In **Authentication → URL Configuration**, use your assigned Vercel URL as the Site URL; the default `.vercel.app` address is fine, so you do not need to buy a custom domain. Add `http://localhost:3000` and the Vercel production/preview URLs to the redirect allow list.
+4. To let users create an account with name, email, and password and then sign in without an email or domain, turn off **Confirm email** under **Authentication → Providers → Email**. With this disabled, signup creates the account without an email-confirmation step. If confirmation remains enabled, Supabase will require SMTP delivery before users can sign in.
 5. Copy the project URL and the server-side service-role key. Treat the service-role key as a secret; it bypasses row-level security.
 
 ## 2. Configure local development
@@ -31,7 +31,7 @@ Never put `SUPABASE_SERVICE_ROLE_KEY` in a `VITE_` variable, client code, or a p
    - `SUPABASE_SERVICE_ROLE_KEY`
 5. Apply them to Production and Preview as appropriate, then redeploy after adding or changing them.
 6. Add the deployed Vercel URL to Supabase's Site URL and redirect allow list.
-7. Test registration, email confirmation if enabled, sign-in, saving data, AI chat, and sign-out on the deployed site.
+7. Test registration, sign-in, saving data, AI chat, and sign-out on the deployed site.
 
 The `/api` handlers in `api/` are deployed as Vercel Functions. The local Express backend is only for local development.
 

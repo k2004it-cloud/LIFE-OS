@@ -15,7 +15,7 @@ export interface AuthUser {
 }
 
 export type RegistrationResult =
-  | { kind: 'authenticated'; token: string; user: AuthUser }
+  | { kind: 'created' }
   | { kind: 'confirmation-required' };
 
 function getClient(): SupabaseClient {
@@ -57,7 +57,8 @@ export async function register(
   password: string,
   profile?: LifeProfile,
 ): Promise<RegistrationResult> {
-  const { data, error } = await getClient().auth.signUp({
+  const client = getClient();
+  const { data, error } = await client.auth.signUp({
     email,
     password,
     options: { data: { name, lifeos_profile: profile } },
@@ -68,7 +69,9 @@ export async function register(
   if (error) throw error;
   if (!data.user) throw new Error('Account was created, but Supabase did not return the account details.');
   if (!data.session) return { kind: 'confirmation-required' };
-  return { kind: 'authenticated', token: data.session.access_token, user: mapUser(data.user) };
+  const { error: signOutError } = await client.auth.signOut({ scope: 'local' });
+  if (signOutError) throw signOutError;
+  return { kind: 'created' };
 }
 
 export async function login(email: string, password: string) {

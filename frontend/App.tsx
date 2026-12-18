@@ -302,9 +302,7 @@ export default function App() {
 
   const handleRegister = async (name: string, email: string, password: string, profileAnswers: LifeProfile): Promise<RegistrationResult> => {
     const result = await register(name, email, password, profileAnswers);
-    if (result.kind === 'confirmation-required') return result;
-    setProfile(profileAnswers);
-    completeAuthentication(result.token, result.user);
+    if (result.kind === 'created') setProfile(profileAnswers);
     return result;
   };
 
