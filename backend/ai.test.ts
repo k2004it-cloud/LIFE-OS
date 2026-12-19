@@ -39,3 +39,10 @@ test('rejects oversized prompts before contacting Gemini', async () => {
     (error: unknown) => error instanceof AIServiceError && error.statusCode === 400,
   );
 });
+
+test('respects a user turning off the AI assistant before contacting Gemini', async () => {
+  await assert.rejects(
+    getLifeOsAnswer({ ...emptyState, intelligence: { aiEnabled: false } }, 'Help me plan my day'),
+    (error: unknown) => error instanceof AIServiceError && error.statusCode === 403,
+  );
+});

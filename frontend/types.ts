@@ -179,6 +179,148 @@ export interface LifeProfile {
   onboardingComplete: boolean;
 }
 
+export type AutomationKind = 'deadline-reminders' | 'daily-briefing' | 'habit-checkin' | 'budget-alerts' | 'goal-progress' | 'monthly-financial-summary';
+export type NotificationCategory = 'tasks' | 'calendar' | 'habits' | 'finance' | 'goals' | 'briefing';
+
+export interface ActivityEvent {
+  id: string;
+  entityType: 'task';
+  entityId: string;
+  entityTitle: string;
+  action: 'completed' | 'reopened' | 'rescheduled';
+  previousDueAt?: string;
+  newDueAt?: string;
+  occurredAt: string;
+}
+
+export interface LifeNotification {
+  id: string;
+  sourceKey: string;
+  category: NotificationCategory;
+  title: string;
+  description: string;
+  createdAt: string;
+  readAt?: string;
+}
+
+export interface AutomationRule {
+  id: AutomationKind;
+  enabled: boolean;
+}
+
+export interface AutomationExecution {
+  id: string;
+  ruleId: AutomationKind;
+  sourceKey: string;
+  executedAt: string;
+  result: 'notification-created' | 'skipped';
+}
+
+export interface IntelligenceSettings {
+  aiEnabled: boolean;
+  browserNotifications: boolean;
+  notificationFrequency: 'immediate' | 'daily-digest';
+  notificationCategories: Record<NotificationCategory, boolean>;
+  automationRules: AutomationRule[];
+  activityEvents: ActivityEvent[];
+  notifications: LifeNotification[];
+  automationHistory: AutomationExecution[];
+}
+
+export type DashboardWidgetId = 'intelligence' | 'overview' | 'progress' | 'tasks' | 'calendar' | 'habits' | 'goals' | 'finance' | 'notifications' | 'notes' | 'deadlines' | 'weekly-performance' | 'quick-actions' | 'daily-briefing' | 'recommendations';
+export type DashboardWidgetSize = 'small' | 'medium' | 'large' | 'wide';
+export type QuickActionId = 'create-task' | 'add-event' | 'record-expense' | 'create-goal' | 'record-habit' | 'assistant' | 'add-note';
+
+export interface DashboardWidgetPreference {
+  id: DashboardWidgetId;
+  visible: boolean;
+  size: DashboardWidgetSize;
+}
+
+export interface DashboardLayout {
+  id: string;
+  name: string;
+  widgets: DashboardWidgetPreference[];
+}
+
+export interface ThemePreferences {
+  mode: 'dark' | 'light' | 'system';
+  accentColor: string;
+  background: 'image' | 'gradient' | 'plain';
+  density: 'comfortable' | 'compact';
+  textSize: 'normal' | 'large';
+  animations: boolean;
+}
+
+export interface GeneralPreferences {
+  language: 'en';
+  timeZone: string;
+  dateFormat: 'en-KE' | 'en-US' | 'iso';
+  timeFormat: '12h' | '24h';
+  firstDayOfWeek: number;
+  landingPage: NavItem;
+  navigationStyle: 'expanded' | 'compact';
+  defaultCalendarView: 'month' | 'week' | 'day';
+  defaultEventDuration: number;
+  workingDays: number[];
+  workingStart: string;
+  workingEnd: string;
+  dailyTaskLimit: number;
+  reminderIntervalMinutes: number;
+  focusMinutes: number;
+  breakMinutes: number;
+  priorityManagement: 'manual' | 'deadline-first' | 'priority-first';
+  weeklyPlanningDay: number;
+}
+
+export interface WorkflowStep {
+  id: string;
+  title: string;
+  destination: NavItem;
+}
+
+export interface PersonalWorkflow {
+  id: string;
+  name: string;
+  description: string;
+  schedule: 'manual' | 'daily' | 'weekly';
+  scheduledTime: string;
+  scheduledDay: number;
+  enabled: boolean;
+  steps: WorkflowStep[];
+  completedDates: string[];
+  progressDate?: string;
+  completedStepIds: string[];
+  lastPromptedDate?: string;
+}
+
+export interface PersonalNote {
+  id: string;
+  text: string;
+  updatedAt: string;
+}
+
+export interface LifeMode {
+  id: string;
+  name: string;
+  layoutId: string;
+  visibleModules: NavItem[];
+  quickActions: QuickActionId[];
+}
+
+export interface PersonalizationSettings {
+  activeLayoutId: string;
+  layouts: DashboardLayout[];
+  theme: ThemePreferences;
+  general: GeneralPreferences;
+  modes: LifeMode[];
+  activeModeId: string;
+  workflows: PersonalWorkflow[];
+  notes: PersonalNote[];
+  interactionCounts: Partial<Record<NavItem, number>>;
+  dismissedSuggestions: string[];
+}
+
 export interface WorkspaceState {
   tasks: Task[];
   events: CalendarEvent[];
@@ -186,6 +328,8 @@ export interface WorkspaceState {
   goals: Goal[];
   finance: FinancialData;
   profile: LifeProfile;
+  intelligence: IntelligenceSettings;
+  personalization: PersonalizationSettings;
 }
 
 export type NavItem =

@@ -12,6 +12,13 @@ test('new workspaces start with empty ledgers and tracking history', () => {
   assert.deepEqual(state.finance.transactions, []);
   assert.deepEqual(state.finance.budgets, []);
   assert.deepEqual(state.finance.contributions, []);
+  assert.equal(state.intelligence.aiEnabled, true);
+  assert.equal(state.intelligence.automationRules.every((rule) => !rule.enabled), true);
+  assert.deepEqual(state.intelligence.activityEvents, []);
+  assert.equal(state.personalization.theme.mode, 'dark');
+  assert.equal(state.personalization.general.timeZone, 'Africa/Nairobi');
+  assert.equal(state.personalization.general.focusMinutes, 25);
+  assert.equal(state.personalization.layouts.length >= 5, true);
 });
 
 test('normalizes older account data without losing saved summaries', () => {
@@ -43,6 +50,26 @@ test('normalizes older account data without losing saved summaries', () => {
     savings: '9000',
     currentSavings: '5000',
   });
+  assert.equal(state.intelligence.notificationFrequency, 'immediate');
+  assert.equal(state.personalization.activeModeId, 'mode-personal');
+});
+
+test('normalizes workflow schedules and preserves valid daily progress', () => {
+  const state = normalizeWorkspaceState({
+    personalization: {
+      workflows: [{
+        id: 'routine', name: 'Study', schedule: 'daily', scheduledTime: '08:30', scheduledDay: 1, enabled: true,
+        steps: [{ id: 'step-1', title: 'Review tasks', destination: 'Tasks' }],
+        completedDates: ['2026-12-18'], progressDate: '2026-12-19', completedStepIds: ['step-1', 'unknown'],
+      }],
+    },
+  });
+  assert.deepEqual(state.personalization.workflows[0].completedStepIds, ['step-1']);
+  assert.equal(state.personalization.workflows[0].progressDate, '2026-12-19');
+});
+
+test('rejects an invalid saved workspace time zone', () => {
+  assert.throws(() => normalizeWorkspaceState({ personalization: { general: { timeZone: 'Not/A_Zone' } } }), /timeZone must be a valid time zone/);
 });
 
 test('reports malformed saved collections instead of silently replacing user data', () => {

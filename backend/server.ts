@@ -1,7 +1,7 @@
 import dotenv from 'dotenv';
 import express from 'express';
 import { AIServiceError, getLifeOsAnswer, MAX_AI_MESSAGE_LENGTH } from './ai';
-import { AuthenticationError, getAuthenticatedUserId, getUserState } from './supabase';
+import { AuthenticationError, deleteAuthenticatedUser, getAuthenticatedUserId, getUserState } from './supabase';
 
 dotenv.config({ path: '.env.local' });
 dotenv.config();
@@ -45,6 +45,20 @@ app.post('/api/ai/chat', async (request, response) => {
       ? error.message
       : 'Unable to process the AI request.';
     response.status(statusCode).json({ error: message });
+  }
+});
+
+app.post('/api/account/delete', async (request, response) => {
+  try {
+    const authorization = request.header('authorization') ?? '';
+    const accessToken = authorization.startsWith('Bearer ') ? authorization.slice(7) : '';
+    if (!accessToken) { response.status(401).json({ error: 'Authentication required.' }); return; }
+    await deleteAuthenticatedUser(accessToken);
+    response.json({ deleted: true });
+  } catch (error) {
+    const authenticationFailed = error instanceof AuthenticationError;
+    if (!authenticationFailed) console.error('LifeOS account deletion failed.');
+    response.status(authenticationFailed ? 401 : 500).json({ error: authenticationFailed ? error.message : 'Unable to delete this account right now.' });
   }
 });
 

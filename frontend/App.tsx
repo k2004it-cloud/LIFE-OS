@@ -1,21 +1,24 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ReferenceDashboard } from './components/ReferenceDashboard';
 import { ExploreAIModal } from './components/ExploreAIModal';
 import { NotificationsModal } from './components/NotificationsModal';
 import { PremiumModal } from './components/PremiumModal';
 import { SearchModal } from './components/SearchModal';
 import { ModalType, ViewAllModal } from './components/ViewAllModal';
-import { createEmptyFinance, createEmptyProfile } from './data/emptyState';
-import { CalendarEvent, FinancialData, Goal, Habit, LifeProfile, NavItem, Task } from './types';
+import { createDefaultIntelligenceSettings, createDefaultPersonalization, createEmptyFinance, createEmptyProfile } from './data/emptyState';
+import { ActivityEvent, AutomationExecution, CalendarEvent, FinancialData, Goal, Habit, IntelligenceSettings, LifeNotification, LifeProfile, NavItem, PersonalizationSettings, Task } from './types';
 import { AuthModal } from './components/AuthModal';
 import { InstallPwaButton } from './components/InstallPwaButton';
-import { getKenyaDateKey } from './kenyaTime';
+import { getKenyaClockKey, getKenyaDateKey, setWorkspaceTimePreferences } from './kenyaTime';
+import { getAutomationCandidates, getDueWorkflowReminders } from './data/automation';
 import { doesRecurrenceOccurOnDate, getGoalProgress, getHabitAnalytics, getTaskDueAtOnDate, isTaskCompletedOnDate } from './data/moduleMetrics';
 import {
   AuthUser,
   RegistrationResult,
   getState,
+  WorkspaceConflictError,
   getStoredAuth,
+  deleteAccount as deleteLifeOSAccount,
   login,
   logout,
   register,
@@ -63,18 +66,25 @@ export default function App() {
   const [goals, setGoals] = useState<Goal[]>([]);
   const [finance, setFinance] = useState<FinancialData>(createEmptyFinance);
   const [profile, setProfile] = useState<LifeProfile>(createEmptyProfile);
+  const [intelligence, setIntelligence] = useState<IntelligenceSettings>(createDefaultIntelligenceSettings);
+  const [personalization, setPersonalization] = useState<PersonalizationSettings>(createDefaultPersonalization);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
   const [isExploreAIOpen, setIsExploreAIOpen] = useState(false);
   const [isPremiumOpen, setIsPremiumOpen] = useState(false);
   const [viewAllModalType, setViewAllModalType] = useState<ModalType>(null);
-  const [notificationCount, setNotificationCount] = useState(0);
   const [activeReminderTask, setActiveReminderTask] = useState<Task | null>(null);
   const [activeEventReminder, setActiveEventReminder] = useState<CalendarEvent | null>(null);
   const [taskActionMessage, setTaskActionMessage] = useState('');
   const audioContextRef = useRef<AudioContext | null>(null);
   const alertedTaskIdsRef = useRef(new Set<string>());
   const alertedEventOccurrencesRef = useRef(new Set<string>());
+  const processedAutomationKeysRef = useRef(new Set<string>());
+  const notificationKeysRef = useRef(new Set<string>());
+  const workspaceRevisionRef = useRef<string | null>(null);
+  const saveQueueRef = useRef<Promise<void>>(Promise.resolve());
+  const saveGenerationRef = useRef(0);
+  const [hasSyncConflict, setHasSyncConflict] = useState(false);
 
   useEffect(() => {
     const updateOnlineStatus = () => setIsOnline(navigator.onLine);
@@ -87,12 +97,19 @@ export default function App() {
   }, []);
 
   const resetWorkspace = () => {
+    saveGenerationRef.current += 1;
     setTasks([]);
     setEvents([]);
     setHabits([]);
     setGoals([]);
     setFinance(createEmptyFinance());
     setProfile(createEmptyProfile());
+    setIntelligence(createDefaultIntelligenceSettings());
+    setPersonalization(createDefaultPersonalization());
+    alertedTaskIdsRef.current.clear();
+    alertedEventOccurrencesRef.current.clear();
+    processedAutomationKeysRef.current.clear();
+    notificationKeysRef.current.clear();
   };
 
   useEffect(() => {
@@ -120,14 +137,21 @@ export default function App() {
     let cancelled = false;
     setIsLoadingState(true);
     getState(authToken)
-      .then((state) => {
+      .then(({ state, revision }) => {
         if (cancelled) return;
+        workspaceRevisionRef.current = revision;
+        setHasSyncConflict(false);
         setTasks(state.tasks);
         setEvents(state.events);
         setHabits(state.habits);
         setGoals(state.goals);
         setFinance(state.finance);
         if (state.profile) setProfile(state.profile);
+        setIntelligence(state.intelligence ?? createDefaultIntelligenceSettings());
+        setPersonalization(state.personalization ?? createDefaultPersonalization());
+        setCurrentTab(state.personalization?.general.landingPage ?? 'Dashboard');
+        notificationKeysRef.current = new Set((state.intelligence?.notifications ?? []).map((item) => item.sourceKey));
+        processedAutomationKeysRef.current = new Set((state.intelligence?.automationHistory ?? []).map((item) => item.sourceKey));
         setPersistenceError('');
       })
       .catch((error: unknown) => {
@@ -147,14 +171,70 @@ export default function App() {
   }, [authToken]);
 
   useEffect(() => {
-    if (!authToken || isLoadingState || !isOnline) return;
+    if (!authToken || isLoadingState || !isOnline || hasSyncConflict) return;
+    const saveGeneration = saveGenerationRef.current;
     const timeout = window.setTimeout(() => {
-      void saveState(authToken, { tasks, events, habits, goals, finance, profile })
-        .then(() => setPersistenceError(''))
-        .catch((error: unknown) => setPersistenceError(error instanceof Error ? error.message : 'Unable to save changes.'));
+      saveQueueRef.current = saveQueueRef.current.then(async () => {
+        if (saveGeneration !== saveGenerationRef.current) return;
+        try {
+          const revision = await saveState(authToken, { tasks, events, habits, goals, finance, profile, intelligence, personalization }, workspaceRevisionRef.current);
+          workspaceRevisionRef.current = revision;
+          setPersistenceError('');
+        } catch (error) {
+          if (error instanceof WorkspaceConflictError) setHasSyncConflict(true);
+          setPersistenceError(error instanceof Error ? error.message : 'Unable to save changes.');
+        }
+      });
     }, 300);
     return () => window.clearTimeout(timeout);
-  }, [authToken, isLoadingState, isOnline, tasks, events, habits, goals, finance, profile]);
+  }, [authToken, isLoadingState, isOnline, hasSyncConflict, tasks, events, habits, goals, finance, profile, intelligence, personalization]);
+
+  const reloadLatestWorkspace = () => {
+    if (!authToken) return;
+    setIsLoadingState(true);
+    saveGenerationRef.current += 1;
+    void saveQueueRef.current.then(() => getState(authToken)).then(({ state, revision }) => {
+      workspaceRevisionRef.current = revision;
+      setTasks(state.tasks); setEvents(state.events); setHabits(state.habits); setGoals(state.goals); setFinance(state.finance);
+      setProfile(state.profile); setIntelligence(state.intelligence); setPersonalization(state.personalization);
+      setHasSyncConflict(false); setPersistenceError('');
+    }).catch((error: unknown) => setPersistenceError(error instanceof Error ? error.message : 'Unable to reload the latest workspace.'))
+      .finally(() => setIsLoadingState(false));
+  };
+
+  useEffect(() => {
+    const { theme } = personalization;
+    document.documentElement.dataset.lifeosTheme = theme.mode;
+    document.documentElement.dataset.lifeosBackground = theme.background;
+    document.documentElement.dataset.lifeosDensity = theme.density;
+    document.documentElement.dataset.lifeosTextSize = theme.textSize;
+    document.documentElement.dataset.lifeosAnimations = theme.animations ? 'on' : 'off';
+    document.documentElement.style.setProperty('--lifeos-accent', theme.accentColor);
+  }, [personalization.theme]);
+
+  useEffect(() => setWorkspaceTimePreferences(personalization.general), [personalization.general.timeZone, personalization.general.dateFormat, personalization.general.timeFormat]);
+
+  const addNotification = useCallback((notification: Omit<LifeNotification, 'id' | 'createdAt'>) => {
+    if (!intelligence.notificationCategories[notification.category] || notificationKeysRef.current.has(notification.sourceKey)) return;
+    notificationKeysRef.current.add(notification.sourceKey);
+    const createdAt = new Date().toISOString();
+    setIntelligence((previous) => ({
+      ...previous,
+      notifications: previous.notifications.some((item) => item.sourceKey === notification.sourceKey)
+        ? previous.notifications
+        : [...previous.notifications, { ...notification, id: `notification-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, createdAt }].slice(-200),
+    }));
+    if (intelligence.browserNotifications && 'Notification' in window && Notification.permission === 'granted') {
+      try { new Notification(notification.title, { body: notification.description, tag: notification.sourceKey }); } catch { /* In-app history remains available. */ }
+    }
+  }, [intelligence.browserNotifications, intelligence.notificationCategories]);
+
+  const markAllNotificationsRead = () => {
+    const readAt = new Date().toISOString();
+    setIntelligence((previous) => ({ ...previous, notifications: previous.notifications.map((item) => item.readAt ? item : { ...item, readAt }) }));
+  };
+
+  const unreadNotifications = intelligence.notifications.filter((item) => !item.readAt).length;
 
   useEffect(() => {
     const checkUrgentReminders = () => {
@@ -198,22 +278,13 @@ export default function App() {
           .catch((error: unknown) => console.error('Unable to play the urgent task ringtone.', error));
       }
 
-      if ('Notification' in window && Notification.permission === 'granted') {
-        try {
-          new Notification('Urgent task due', {
-            body: taskToRemind.title,
-            tag: `task-${reminderId}`,
-          });
-        } catch (error) {
-          console.error('Unable to show the urgent task notification.', error);
-        }
-      }
+      addNotification({ sourceKey: `urgent-task:${reminderId}`, category: 'tasks', title: 'Urgent task due', description: taskToRemind.title });
     };
 
     checkUrgentReminders();
     const reminderInterval = window.setInterval(checkUrgentReminders, 1000);
     return () => window.clearInterval(reminderInterval);
-  }, [activeReminderTask, tasks]);
+  }, [activeReminderTask, tasks, addNotification]);
 
   useEffect(() => {
     const checkEventReminders = () => {
@@ -232,23 +303,76 @@ export default function App() {
       if (!event) return;
       alertedEventOccurrencesRef.current.add(`${event.id}:${today}`);
       setActiveEventReminder(event);
-      setNotificationCount((count) => count + 1);
-      if ('Notification' in window && Notification.permission === 'granted') {
-        try {
-          new Notification('Upcoming LifeOS event', {
-            body: `${event.title} starts at ${event.startTime}.`,
-            tag: `event-${event.id}-${today}`,
-          });
-        } catch (error) {
-          console.error('Unable to show the event reminder notification.', error);
-        }
-      }
+      addNotification({ sourceKey: `event-reminder:${event.id}:${today}`, category: 'calendar', title: 'Upcoming LifeOS event', description: `${event.title} starts at ${event.startTime}.` });
     };
 
     checkEventReminders();
     const interval = window.setInterval(checkEventReminders, 15_000);
     return () => window.clearInterval(interval);
-  }, [activeEventReminder, events]);
+  }, [activeEventReminder, events, addNotification]);
+
+  useEffect(() => {
+    if (!authToken || isLoadingState || !isOnline) return;
+    const runAutomations = () => {
+      const now = new Date();
+      const today = getKenyaDateKey(now);
+      const dueWorkflows = intelligence.notificationCategories.briefing ? getDueWorkflowReminders(personalization.workflows, now) : [];
+      for (const workflow of dueWorkflows) {
+        addNotification({ sourceKey: `workflow:${workflow.id}:${today}`, category: 'briefing', title: `Routine time: ${workflow.name}`, description: workflow.description || `${workflow.steps.length} steps are ready when you are.` });
+      }
+      if (dueWorkflows.length) {
+        const prompted = new Set(dueWorkflows.map((workflow) => workflow.id));
+        setPersonalization((previous) => ({ ...previous, workflows: previous.workflows.map((workflow) => prompted.has(workflow.id) ? { ...workflow, lastPromptedDate: today } : workflow) }));
+      }
+      const enabledRules = new Set(intelligence.automationRules.filter((rule) => rule.enabled).map((rule) => rule.id));
+      if (!enabledRules.size) return;
+      const candidates = getAutomationCandidates({ tasks, events, habits, goals, finance });
+      const allowed = candidates.filter((item) => enabledRules.has(item.ruleId) && intelligence.notificationCategories[item.category]);
+      if (!allowed.length) return;
+      const dateKey = getKenyaDateKey(now);
+      const digestMode = intelligence.notificationFrequency === 'daily-digest';
+      if (digestMode && (Number(getKenyaClockKey(now).slice(0, 2)) < 20 || !intelligence.notificationCategories.briefing)) return;
+      const pending = allowed.filter((item) => !processedAutomationKeysRef.current.has(item.sourceKey));
+      if (!pending.length) return;
+      pending.forEach((item) => processedAutomationKeysRef.current.add(item.sourceKey));
+      const createdAt = now.toISOString();
+      const digestKey = `automation-digest:${dateKey}`;
+      const existingDigest = intelligence.notifications.find((item) => item.sourceKey === digestKey);
+      const notificationItems: LifeNotification[] = digestMode
+        ? [{
+            id: existingDigest?.id ?? `notification-digest-${dateKey}`, sourceKey: digestKey, category: 'briefing',
+            title: 'Your LifeOS daily automation digest',
+            description: [existingDigest?.description, ...pending.map((item) => `${item.title}: ${item.description}`)].filter(Boolean).join(' '),
+            createdAt: existingDigest?.createdAt ?? createdAt,
+            ...(existingDigest?.readAt ? {} : {}),
+          }]
+        : pending.filter((item) => !notificationKeysRef.current.has(item.sourceKey)).map((item) => ({
+            id: `notification-${Date.now()}-${item.sourceKey}`.slice(0, 120), sourceKey: item.sourceKey,
+            category: item.category, title: item.title, description: item.description, createdAt,
+          }));
+      if (digestMode) notificationKeysRef.current.add(digestKey);
+      else notificationItems.forEach((item) => notificationKeysRef.current.add(item.sourceKey));
+      const executions: AutomationExecution[] = pending.map((item) => ({
+        id: `execution-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        ruleId: item.ruleId, sourceKey: item.sourceKey, executedAt: createdAt, result: 'notification-created',
+      }));
+      setIntelligence((previous) => ({
+        ...previous,
+        notifications: digestMode && existingDigest
+          ? previous.notifications.map((item) => item.sourceKey === digestKey ? notificationItems[0] : item).slice(-200)
+          : [...previous.notifications, ...notificationItems].slice(-200),
+        automationHistory: [...previous.automationHistory, ...executions].slice(-500),
+      }));
+      if (intelligence.browserNotifications && 'Notification' in window && Notification.permission === 'granted') {
+        for (const item of notificationItems) {
+          try { new Notification(item.title, { body: item.description, tag: item.sourceKey }); } catch { /* In-app history remains available. */ }
+        }
+      }
+    };
+    runAutomations();
+    const interval = window.setInterval(runAutomations, 60_000);
+    return () => window.clearInterval(interval);
+  }, [authToken, isLoadingState, isOnline, tasks, events, habits, goals, finance, personalization.workflows, intelligence.automationRules, intelligence.notificationCategories, intelligence.notificationFrequency, intelligence.automationHistory, intelligence.notifications, intelligence.browserNotifications, addNotification]);
 
   const handleToggleTask = (taskId: string) => {
     const task = tasks.find((item) => item.id === taskId);
@@ -286,6 +410,12 @@ export default function App() {
           }
         : { ...item, completed });
     setTasks(nextTasks);
+    const activity: ActivityEvent = {
+      id: `activity-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      entityType: 'task', entityId: task.id, entityTitle: task.title,
+      action: completed ? 'completed' : 'reopened', occurredAt: new Date().toISOString(),
+    };
+    setIntelligence((previous) => ({ ...previous, activityEvents: [...previous.activityEvents, activity].slice(-500) }));
 
     if (task.goalId && task.milestoneId) {
       setGoals((previous) => previous.map((goal) => {
@@ -334,11 +464,6 @@ export default function App() {
         }
       }
 
-      if ('Notification' in window && Notification.permission === 'default') {
-        void Notification.requestPermission().catch((error: unknown) =>
-          console.error('Unable to request notification permission.', error)
-        );
-      }
     }
 
     const task = { ...newTask, id: `task-${Date.now()}` };
@@ -366,7 +491,18 @@ export default function App() {
   };
 
   const handleUpdateTask = (updatedTask: Task) => {
+    const previousTask = tasks.find((task) => task.id === updatedTask.id);
     setTasks((previous) => previous.map((task) => task.id === updatedTask.id ? updatedTask : task));
+    const oldDueAt = previousTask?.dueAt ? Date.parse(previousTask.dueAt) : NaN;
+    const newDueAt = updatedTask.dueAt ? Date.parse(updatedTask.dueAt) : NaN;
+    if (Number.isFinite(oldDueAt) && Number.isFinite(newDueAt) && newDueAt > oldDueAt) {
+      const activity: ActivityEvent = {
+        id: `activity-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        entityType: 'task', entityId: updatedTask.id, entityTitle: updatedTask.title,
+        action: 'rescheduled', previousDueAt: previousTask?.dueAt, newDueAt: updatedTask.dueAt, occurredAt: new Date().toISOString(),
+      };
+      setIntelligence((previous) => ({ ...previous, activityEvents: [...previous.activityEvents, activity].slice(-500) }));
+    }
     for (const reminderId of alertedTaskIdsRef.current) {
       if (reminderId.startsWith(`${updatedTask.id}:`)) alertedTaskIdsRef.current.delete(reminderId);
     }
@@ -383,11 +519,6 @@ export default function App() {
           console.error('Unable to prepare urgent task audio.', error);
         }
       }
-      if ('Notification' in window && Notification.permission === 'default') {
-        void Notification.requestPermission().catch((error: unknown) =>
-          console.error('Unable to request notification permission.', error)
-        );
-      }
     }
   };
 
@@ -396,11 +527,6 @@ export default function App() {
       ...previous,
       { ...newEvent, id: `event-${Date.now()}` },
     ]);
-    if (newEvent.reminderMinutesBefore && 'Notification' in window && Notification.permission === 'default') {
-      void Notification.requestPermission().catch((error: unknown) =>
-        console.error('Unable to request event notification permission.', error)
-      );
-    }
   };
 
   const handleDeleteEvent = (eventId: string) => {
@@ -409,11 +535,6 @@ export default function App() {
 
   const handleUpdateEvent = (updatedEvent: CalendarEvent) => {
     setEvents((previous) => previous.map((event) => event.id === updatedEvent.id ? updatedEvent : event));
-    if (updatedEvent.reminderMinutesBefore && 'Notification' in window && Notification.permission === 'default') {
-      void Notification.requestPermission().catch((error: unknown) =>
-        console.error('Unable to request event notification permission.', error)
-      );
-    }
   };
 
   const handleToggleHabitToday = (habitId: string) => {
@@ -481,8 +602,34 @@ export default function App() {
     setProfile(nextProfile);
   };
 
+  const handleExportWorkspace = () => {
+    const contents = { exportedAt: new Date().toISOString(), tasks, events, habits, goals, finance, profile, intelligence, personalization };
+    const blob = new Blob([JSON.stringify(contents, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `lifeos-export-${getKenyaDateKey()}.json`;
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+
+  const handleDeleteAccount = async () => {
+    if (!authToken) throw new Error('Sign in again before deleting your account.');
+    await deleteLifeOSAccount(authToken);
+    resetWorkspace();
+    setAuthToken(null);
+    setAuthUser(null);
+    setCurrentTab('Dashboard');
+    setIsLoadingState(false);
+    setPersistenceError('');
+  };
+
   const handleSelectNavTab = (tab: NavItem) => {
     setCurrentTab(tab);
+    setPersonalization((previous) => ({
+      ...previous,
+      interactionCounts: { ...previous.interactionCounts, [tab]: Math.min(10_000, (previous.interactionCounts[tab] ?? 0) + 1) },
+    }));
   };
 
   const completeAuthentication = (token: string, user: AuthUser) => {
@@ -525,6 +672,7 @@ export default function App() {
       {persistenceError && (
         <div className="fixed bottom-16 left-1/2 z-[80] -translate-x-1/2 rounded-xl bg-rose-600 px-4 py-2 text-xs font-bold text-white shadow-xl" role="alert">
           {persistenceError}
+          {hasSyncConflict && <button type="button" className="ml-3 underline" onClick={reloadLatestWorkspace}>Reload latest workspace</button>}
         </div>
       )}
       {taskActionMessage && (
@@ -541,7 +689,13 @@ export default function App() {
         onToggleHabitToday={handleToggleHabitToday}
         goals={goals}
         finance={finance}
-        notificationCount={notificationCount}
+        notificationCount={unreadNotifications}
+        intelligence={intelligence}
+        onUpdateIntelligence={setIntelligence}
+        personalization={personalization}
+        onUpdatePersonalization={setPersonalization}
+        onExportWorkspace={handleExportWorkspace}
+        onDeleteAccount={handleDeleteAccount}
         onSelectTab={handleSelectNavTab}
         onToggleTask={handleToggleTask}
         onOpenSearch={() => setIsSearchOpen(true)}
@@ -608,13 +762,16 @@ export default function App() {
       <NotificationsModal
         isOpen={isNotificationsOpen}
         onClose={() => setIsNotificationsOpen(false)}
-        onClearAll={() => setNotificationCount(0)}
+        notifications={[...intelligence.notifications].reverse()}
+        onMarkAllRead={markAllNotificationsRead}
+        onClearAll={() => setIntelligence((previous) => ({ ...previous, notifications: [] }))}
       />
 
       <ExploreAIModal
         isOpen={isExploreAIOpen}
         onClose={() => setIsExploreAIOpen(false)}
         token={authToken ?? ''}
+        isEnabled={intelligence.aiEnabled}
       />
 
       <PremiumModal

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import {
   Activity,
   ArrowRight,
@@ -28,13 +28,16 @@ import {
   Sparkles,
   Target,
   Wallet,
+  X,
 } from 'lucide-react';
-import { CalendarEvent, FinancialData, Goal as LifeGoal, Habit, LifeProfile, NavItem, Task } from '../types';
+import { CalendarEvent, DashboardWidgetId, DashboardWidgetSize, FinancialData, Goal as LifeGoal, Habit, IntelligenceSettings, LifeMode, LifeProfile, NavItem, PersonalizationSettings, QuickActionId, Task } from '../types';
 import { LifeOSLogo } from './LifeOSLogo';
 import { formatKenyaDate, formatKenyaTime, getKenyaDateKey, getKenyaGreeting, getKenyaTimeParts } from '../kenyaTime';
 import { getFirstName, getInitials } from '../userDisplay';
 import { getDailyProgress, getPriorityTasks } from '../dashboardMetrics';
 import { getCalendarItemsOnDate, getFinanceSummary, getGoalProgress, getHabitAnalytics, getTaskSummary, isTaskCompletedOnDate } from '../data/moduleMetrics';
+import { buildLifeInsights } from '../data/intelligence';
+import { PersonalizationCenter } from './PersonalizationCenter';
 
 type CalendarView = 'month' | 'week' | 'day';
 
@@ -62,6 +65,12 @@ interface ReferenceDashboardProps {
   profile: LifeProfile;
   userName: string;
   onUpdateProfile: (profile: LifeProfile) => void;
+  intelligence: IntelligenceSettings;
+  onUpdateIntelligence: (settings: IntelligenceSettings) => void;
+  personalization: PersonalizationSettings;
+  onUpdatePersonalization: (settings: PersonalizationSettings) => void;
+  onExportWorkspace: () => void;
+  onDeleteAccount: () => Promise<void>;
   isDashboardLoading: boolean;
   isOnline: boolean;
 }
@@ -100,10 +109,10 @@ function getWeekDateKeys(dateKey: string): string[] {
   });
 }
 
-function getCalendarDays(date: Date): Array<number | null> {
+function getCalendarDays(date: Date, firstDayOfWeek = 0): Array<number | null> {
   const year = date.getUTCFullYear();
   const month = date.getUTCMonth();
-  const firstDay = new Date(Date.UTC(year, month, 1)).getUTCDay();
+  const firstDay = (new Date(Date.UTC(year, month, 1)).getUTCDay() - firstDayOfWeek + 7) % 7;
   const daysInMonth = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
   const totalDays = firstDay + daysInMonth;
   const visibleDays = Math.ceil(totalDays / 7) * 7;
@@ -172,14 +181,21 @@ function Panel({
   className = '',
   action,
   children,
+  visible = true,
+  widgetSize,
+  style,
 }: {
   title: string;
   className?: string;
   action?: ReactNode;
   children: ReactNode;
+  visible?: boolean;
+  widgetSize?: DashboardWidgetSize;
+  style?: CSSProperties;
 }) {
+  if (!visible) return null;
   return (
-    <section className={`dashboard-panel ${className}`}>
+    <section className={`dashboard-panel ${className}${widgetSize ? ` widget-size-${widgetSize}` : ''}`} style={style}>
       <div className="panel-heading">
         <h2>{title}</h2>
         {action}
@@ -196,6 +212,8 @@ function CalendarDateSelector({
   tasks,
   habits,
   todayKey,
+  firstDayOfWeek,
+  timeZone,
   onSelectDate,
   onOpenTasks,
   onOpenHabits,
@@ -206,13 +224,15 @@ function CalendarDateSelector({
   tasks: Task[];
   habits: Habit[];
   todayKey: string;
+  firstDayOfWeek: number;
+  timeZone: string;
   onSelectDate: (dateKey: string) => void;
   onOpenTasks: () => void;
   onOpenHabits: () => void;
 }) {
   const date = getDateFromKey(dateKey);
   const { year, month } = getKenyaTimeParts(date);
-  const days = getCalendarDays(date);
+  const days = getCalendarDays(date, firstDayOfWeek);
   const eventDays = getEventDays(events, tasks, habits, year, month);
 
   if (view === 'day') {
@@ -229,7 +249,10 @@ function CalendarDateSelector({
   if (view === 'week') {
     return (
       <div className="calendar-week-grid">
-        {getWeekDateKeys(dateKey).map((dayKey) => {
+        {[...getWeekDateKeys(dateKey)].sort((a, b) => {
+          const dayA = getDateFromKey(a).getUTCDay(); const dayB = getDateFromKey(b).getUTCDay();
+          return (dayA - firstDayOfWeek + 7) % 7 - (dayB - firstDayOfWeek + 7) % 7;
+        }).map((dayKey) => {
           const dayDate = getDateFromKey(dayKey);
           const dayEvents = getEventsOnDate(events, tasks, habits, dayKey);
           const selected = dayKey === dateKey;
@@ -241,7 +264,7 @@ function CalendarDateSelector({
               aria-pressed={selected}
               onClick={() => onSelectDate(dayKey)}
             >
-              <span>{new Intl.DateTimeFormat('en-KE', { timeZone: 'Africa/Nairobi', weekday: 'short' }).format(dayDate)}</span>
+              <span>{new Intl.DateTimeFormat('en-KE', { timeZone, weekday: 'short' }).format(dayDate)}</span>
               <strong>{dayDate.getUTCDate()}</strong>
               <small>{dayEvents.length ? `${dayEvents.length} event${dayEvents.length === 1 ? '' : 's'}` : 'No events'}</small>
             </button>
@@ -253,7 +276,7 @@ function CalendarDateSelector({
 
   return (
     <div className="month-grid">
-      {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((day) => <span className="weekday" key={day}>{day}</span>)}
+        {[...Array(7)].map((_, index) => ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][(firstDayOfWeek + index) % 7]).map((day) => <span className="weekday" key={day}>{day}</span>)}
       {days.map((day, index) => {
         if (!day) return <span className="calendar-empty-day" key={`empty-${index}`} aria-hidden="true" />;
         const dayKey = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
@@ -292,6 +315,12 @@ function SelectedPage({
   onOpenAssistant,
   profile,
   onUpdateProfile,
+  intelligence,
+  onUpdateIntelligence,
+  personalization,
+  onUpdatePersonalization,
+  onExportWorkspace,
+  onDeleteAccount,
   now,
   calendarDateKey,
   calendarView,
@@ -308,7 +337,7 @@ function SelectedPage({
 }) {
   const calendarDate = getDateFromKey(calendarDateKey);
   const { year, month } = getKenyaTimeParts(calendarDate);
-  const monthName = new Intl.DateTimeFormat('en-KE', { timeZone: 'Africa/Nairobi', month: 'long' }).format(calendarDate);
+  const monthName = new Intl.DateTimeFormat('en-KE', { timeZone: personalization.general.timeZone, month: 'long' }).format(calendarDate);
   const financeHasData = hasFinanceData(finance);
   const financeSummary = getFinanceSummary(finance);
   const financeChart = getFinanceChart(financeSummary.chartPoints, 600, 170);
@@ -392,7 +421,7 @@ function SelectedPage({
                 ))}
               </div>
             </div>
-            <CalendarDateSelector dateKey={calendarDateKey} view={calendarView} events={events} tasks={tasks} habits={habits} todayKey={getKenyaDateKey(now)} onSelectDate={onSelectCalendarDate} onOpenTasks={onOpenTasks} onOpenHabits={onOpenHabits} />
+          <CalendarDateSelector dateKey={calendarDateKey} view={calendarView} events={events} tasks={tasks} habits={habits} todayKey={getKenyaDateKey(now)} firstDayOfWeek={personalization.general.firstDayOfWeek} timeZone={personalization.general.timeZone} onSelectDate={onSelectCalendarDate} onOpenTasks={onOpenTasks} onOpenHabits={onOpenHabits} />
           </Panel>
           <Panel title={`Schedule for ${formatKenyaDate(calendarDate)}`} className="page-side-panel">
             <div className="page-event-list">
@@ -464,12 +493,12 @@ function SelectedPage({
       {currentTab === 'Reports' && (
         <>
           <div className="page-summary">
-            <div><small>Tasks completed</small><strong>{tasks.filter((task) => task.completed).length}</strong></div>
+            <div><small>Tasks completed (7 days)</small><strong>{intelligence.activityEvents.filter((item) => item.action === 'completed' && Date.now() - Date.parse(item.occurredAt) <= 7 * 86_400_000).length}</strong></div>
             <div><small>Habit consistency</small><strong>{habits.length ? `${Math.round(habits.reduce((sum, habit) => sum + habit.percentage, 0) / habits.length)}%` : '—'}</strong></div>
             <div><small>Active goals</small><strong>{goals.length}</strong></div>
           </div>
           <Panel title="Progress history" className="page-wide-panel">
-            <p className="empty-state">LifeOS will show progress history here as you record activity over time.</p>
+            {intelligence.activityEvents.length ? <div className="automation-history-list">{[...intelligence.activityEvents].reverse().slice(0, 12).map((item) => <div className="automation-history-row" key={item.id}><span>{item.action === 'completed' ? 'Completed' : item.action === 'rescheduled' ? 'Rescheduled' : 'Reopened'}</span><strong>{item.entityTitle}</strong><time>{new Date(item.occurredAt).toLocaleString()}</time></div>)}</div> : <p className="empty-state">Task completion and reschedule history will appear here as you update your plan.</p>}
           </Panel>
         </>
       )}
@@ -544,12 +573,60 @@ function SelectedPage({
         </Panel>
       )}
 
+      {currentTab === 'Settings' && (
+        <Panel title="Intelligence, notifications and automations" className="page-wide-panel">
+          <div className="intelligence-settings">
+            <label><span><strong>AI assistant</strong><small>Allow the assistant to use relevant parts of your workspace when you ask.</small></span><input type="checkbox" checked={intelligence.aiEnabled} onChange={(event) => onUpdateIntelligence({ ...intelligence, aiEnabled: event.target.checked })} /></label>
+            <label><span><strong>Browser notifications</strong><small>Shown while LifeOS is open. Background push is not configured.</small></span><input type="checkbox" checked={intelligence.browserNotifications} onChange={async (event) => {
+              if (event.target.checked && 'Notification' in window && Notification.permission === 'default') await Notification.requestPermission();
+              const granted = !event.target.checked || !('Notification' in window) || Notification.permission === 'granted';
+              onUpdateIntelligence({ ...intelligence, browserNotifications: event.target.checked && granted });
+            }} /></label>
+            <label><span><strong>Automation notification timing</strong><small>Choose immediate automation alerts or one daily summary at 8 pm East Africa time.</small></span><select value={intelligence.notificationFrequency} onChange={(event) => onUpdateIntelligence({ ...intelligence, notificationFrequency: event.target.value as IntelligenceSettings['notificationFrequency'] })}><option value="immediate">Immediate</option><option value="daily-digest">Daily digest</option></select></label>
+          </div>
+          <h3 className="settings-section-title">Automation rules</h3>
+          <div className="automation-rule-list">
+            {[
+              ['deadline-reminders', 'Upcoming task deadlines', 'Notify me when an incomplete task is due within 24 hours.'],
+              ['daily-briefing', 'Daily briefing', 'Summarise today’s tasks, events and remaining habits after 8 am.'],
+              ['habit-checkin', 'Evening habit check-in', 'Remind me about habits left unchecked after 8 pm.'],
+              ['budget-alerts', 'Budget threshold alerts', 'Notify me when a recorded category budget reaches its warning threshold.'],
+              ['goal-progress', 'Goal pace review', 'Show a weekly reminder when a dated goal appears behind its current pace.'],
+              ['monthly-financial-summary', 'Monthly money summary', 'Show recorded income and expenses from the previous month when you open LifeOS.'],
+            ].map(([id, title, description]) => {
+              const rule = intelligence.automationRules.find((item) => item.id === id);
+              return <label key={id}><span><strong>{title}</strong><small>{description}</small></span><input type="checkbox" checked={rule?.enabled ?? false} onChange={(event) => onUpdateIntelligence({ ...intelligence, automationRules: intelligence.automationRules.map((item) => item.id === id ? { ...item, enabled: event.target.checked } : item) })} /></label>;
+            })}
+          </div>
+          <h3 className="settings-section-title">Notification categories</h3>
+          <div className="notification-category-list">
+            {(['tasks', 'calendar', 'habits', 'finance', 'goals', 'briefing'] as const).map((category) => <label key={category}><input type="checkbox" checked={intelligence.notificationCategories[category]} onChange={(event) => onUpdateIntelligence({ ...intelligence, notificationCategories: { ...intelligence.notificationCategories, [category]: event.target.checked } })} />{category[0].toUpperCase() + category.slice(1)}</label>)}
+          </div>
+          <div className="settings-history-heading"><div><h3 className="settings-section-title">Automation history</h3><p>Rules create reminders only; they do not change tasks, finances, or goals.</p></div><button type="button" className="text-action" onClick={() => onUpdateIntelligence({ ...intelligence, automationHistory: [] })}>Clear history</button></div>
+          {intelligence.automationHistory.length ? <div className="automation-history-list">{[...intelligence.automationHistory].reverse().slice(0, 8).map((entry) => <div className="automation-history-row" key={entry.id}><span>{entry.ruleId.replaceAll('-', ' ')}</span><strong>Reminder created</strong><time>{new Date(entry.executedAt).toLocaleString()}</time></div>)}</div> : <p className="empty-state">No automation has run yet. Enable a rule to start its checks while LifeOS is open.</p>}
+          <div className="settings-history-heading"><p className="settings-retention-note">Activity history keeps up to 500 task completion events in your private workspace.</p><button type="button" className="text-action" onClick={() => onUpdateIntelligence({ ...intelligence, activityEvents: [] })}>Clear activity history</button></div>
+        </Panel>
+      )}
+
       {currentTab === 'AI Assistant' && (
         <Panel title="LifeOS Intelligence" className="page-wide-panel">
           <div className="page-ai">
             <span className="assistant-orb"><BrainCircuit size={44} /></span>
             <div><h2>Make a plan. Find your focus.</h2><p>Ask LifeOS AI to help organise your schedule, review a goal, or find a better next step.</p><button className="panel-action" onClick={onOpenAssistant}><Sparkles size={14} /> Start a conversation</button></div>
           </div>
+        </Panel>
+      )}
+
+      {currentTab === 'Settings' && (
+        <Panel title="Personalisation centre" className="page-wide-panel">
+          <PersonalizationCenter
+            value={personalization}
+            onSave={onUpdatePersonalization}
+            onExport={onExportWorkspace}
+            onDeleteAccount={onDeleteAccount}
+            aiEnabled={intelligence.aiEnabled}
+            onAiToggle={(enabled) => onUpdateIntelligence({ ...intelligence, aiEnabled: enabled })}
+          />
         </Panel>
       )}
 
@@ -593,20 +670,38 @@ export function ReferenceDashboard({
   profile,
   userName,
   onUpdateProfile,
+  intelligence,
+  onUpdateIntelligence,
+  personalization,
+  onUpdatePersonalization,
+  onExportWorkspace,
+  onDeleteAccount,
   isDashboardLoading,
   isOnline,
 }: ReferenceDashboardProps) {
   const [now, setNow] = useState(() => new Date());
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(personalization.general.navigationStyle === 'compact');
   const [calendarDateKey, setCalendarDateKey] = useState(() => getKenyaDateKey(new Date()));
   const [calendarView, setCalendarView] = useState<CalendarView>('month');
+  const [noteDraft, setNoteDraft] = useState('');
   const menuRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(new Date()), 60_000);
     return () => window.clearInterval(timer);
   }, []);
+
+  useEffect(() => setIsSidebarCollapsed(personalization.general.navigationStyle === 'compact'), [personalization.general.navigationStyle]);
+  useEffect(() => setCalendarView(personalization.general.defaultCalendarView), [personalization.general.defaultCalendarView]);
+  useEffect(() => {
+    const handleWorkflowNavigation = (event: Event) => {
+      const destination = (event as CustomEvent<NavItem>).detail;
+      if (destination) onSelectTab(destination);
+    };
+    window.addEventListener('lifeos:navigate', handleWorkflowNavigation);
+    return () => window.removeEventListener('lifeos:navigate', handleWorkflowNavigation);
+  }, [onSelectTab]);
 
   useEffect(() => {
     const closeOnDesktopResize = () => {
@@ -635,8 +730,40 @@ export function ReferenceDashboard({
   }, [isMobileMenuOpen]);
 
   const todayKey = getKenyaDateKey(now);
+  const activeMode = personalization.modes.find((mode) => mode.id === personalization.activeModeId) ?? personalization.modes[0];
+  const activeLayout = personalization.layouts.find((layout) => layout.id === activeMode?.layoutId) ?? personalization.layouts.find((layout) => layout.id === personalization.activeLayoutId);
+  const widgetPreference = (id: DashboardWidgetId) => activeLayout?.widgets.find((widget) => widget.id === id);
+  const widgetProps = (id: DashboardWidgetId) => {
+    const index = activeLayout?.widgets.findIndex((widget) => widget.id === id) ?? -1;
+    const preference = widgetPreference(id);
+    return { visible: preference?.visible ?? false, widgetSize: preference?.size, style: { order: index < 0 ? 100 : index } as CSSProperties };
+  };
+  const isModuleVisible = (tab: NavItem) => tab === 'Dashboard' || !activeMode || activeMode.visibleModules.includes(tab);
+  const switchLifeMode = (modeId: string) => {
+    const nextMode = personalization.modes.find((mode) => mode.id === modeId);
+    if (!nextMode) return;
+    onUpdatePersonalization({ ...personalization, activeModeId: modeId, activeLayoutId: nextMode.layoutId });
+    if (!nextMode.visibleModules.includes(currentTab)) onSelectTab('Dashboard');
+  };
+  const quickActionClick = (action: QuickActionId) => {
+    if (action === 'create-task') onOpenTasks();
+    if (action === 'add-event') onOpenCalendar();
+    if (action === 'record-expense') onOpenFinance();
+    if (action === 'create-goal') onOpenGoals();
+    if (action === 'record-habit') onOpenHabits();
+    if (action === 'assistant') onOpenAssistant();
+    if (action === 'add-note') {
+      onSelectTab('Dashboard');
+      window.setTimeout(() => document.getElementById('dashboard-note')?.focus(), 0);
+    }
+  };
+  const quickActionIcon = (action: QuickActionId) => action === 'add-event' ? <CalendarPlus size={15} />
+    : action === 'record-expense' ? <Wallet size={15} />
+      : action === 'create-goal' ? <Target size={15} />
+        : action === 'record-habit' ? <Flame size={15} />
+          : action === 'assistant' ? <Sparkles size={15} /> : <Plus size={15} />;
   const calendarDate = getDateFromKey(calendarDateKey);
-  const monthName = new Intl.DateTimeFormat('en-KE', { timeZone: 'Africa/Nairobi', month: 'long' }).format(calendarDate);
+  const monthName = new Intl.DateTimeFormat('en-KE', { timeZone: personalization.general.timeZone, month: 'long' }).format(calendarDate);
   const selectedDateEvents = getEventsOnDate(events, tasks, habits, calendarDateKey);
   const completedTasks = tasks.filter((task) => task.completed).length;
   const openTasks = tasks.length - completedTasks;
@@ -649,7 +776,10 @@ export function ReferenceDashboard({
     : null;
   const financeHasData = hasFinanceData(finance);
   const financeSummary = getFinanceSummary(finance);
+  const lifeInsights = buildLifeInsights({ tasks, events, habits, goals, finance, activityEvents: intelligence.activityEvents }, now);
   const financeChart = getFinanceChart(financeSummary.chartPoints, 170, 58);
+  const upcomingDeadlines = tasks.filter((task) => !task.completed && task.dueAt && new Date(task.dueAt).getTime() >= now.getTime() && new Date(task.dueAt).getTime() <= now.getTime() + 7 * 86_400_000).sort((a, b) => Date.parse(a.dueAt!) - Date.parse(b.dueAt!)).slice(0, 5);
+  const taskCompletionsThisWeek = intelligence.activityEvents.filter((item) => item.action === 'completed' && Date.now() - Date.parse(item.occurredAt) <= 7 * 86_400_000).length;
   const shiftCalendar = (amount: number) => {
     setCalendarDateKey((dateKey) => shiftCalendarDate(dateKey, amount, calendarView));
   };
@@ -670,6 +800,7 @@ export function ReferenceDashboard({
         <div className="header-context" aria-live="polite">
           <strong>{currentTab === 'Dashboard' ? 'Your personal command centre' : currentTab}</strong>
           <span>{formatKenyaDate(now)} · {formatKenyaTime(now)}</span>
+          <label className="life-mode-switcher">Life mode<select aria-label="Life mode" value={activeMode?.id ?? ''} onChange={(event) => switchLifeMode(event.target.value)}>{personalization.modes.map((mode) => <option key={mode.id} value={mode.id}>{mode.name}</option>)}</select></label>
         </div>
         <div className="header-actions" role="group" aria-label="Workspace actions">
           <span className={`connection-status ${isOnline ? 'online' : 'offline'}`} role="status">
@@ -713,10 +844,10 @@ export function ReferenceDashboard({
             <ChevronDown size={18} />
           </button>
           <div className="main-menu-items" id="main-menu-list" aria-label="Application sections">
-            {navigationGroups.map(({ label, items }) => (
+            {navigationGroups.map(({ label, items }) => items.some(({ name }) => isModuleVisible(name)) && (
               <div className="nav-group" key={label}>
                 <span className="nav-group-label">{label}</span>
-                {items.map(({ name, icon: Icon }) => (
+                {items.filter(({ name }) => isModuleVisible(name)).map(({ name, icon: Icon }) => (
                   <button
                     type="button"
                     key={name}
@@ -747,15 +878,39 @@ export function ReferenceDashboard({
             </div>
           ) : currentTab === 'Dashboard' ? (
             <div className="dashboard-grid">
-              <Panel title="Your day, at a glance" className="widget-overview">
+              <Panel {...widgetProps('intelligence')} title="Life intelligence" className="widget-intelligence" action={<button type="button" className="panel-action" onClick={onOpenAssistant}><Sparkles size={14} /> Ask assistant</button>}>
+                {lifeInsights.length ? (
+                  <div className="intelligence-list">
+                    {lifeInsights.map((insight) => {
+                      const openArea = insight.area === 'reports' ? () => onSelectTab('Reports')
+                        : insight.area === 'tasks' ? onOpenTasks
+                        : insight.area === 'calendar' ? onOpenCalendar
+                          : insight.area === 'habits' ? onOpenHabits
+                            : insight.area === 'finance' ? onOpenFinance : onOpenGoals;
+                      return (
+                        <article className={`intelligence-item intelligence-${insight.level}`} key={insight.id}>
+                          <span className="intelligence-indicator" aria-hidden="true"><Sparkles size={15} /></span>
+                          <div><strong>{insight.title}</strong><p>{insight.explanation}</p></div>
+                          <button type="button" className="intelligence-action" onClick={openArea}>{insight.action}<ArrowRight size={14} /></button>
+                        </article>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div className="dashboard-empty intelligence-empty">
+                    <span><ShieldCheck size={20} /></span>
+                    <p>No immediate risks found in your saved plans. Trend predictions will become available as more history is recorded.</p>
+                  </div>
+                )}
+              </Panel>
+              <Panel {...widgetProps('overview')} title="Your day, at a glance" className="widget-overview">
                 <div className="dashboard-welcome">
                   <div>
                     <span className="eyebrow">{getKenyaGreeting(now)}, {getFirstName(userName)}.</span>
                     <p>A clear view of what matters, based on your workspace.</p>
                   </div>
                   <div className="dashboard-primary-actions">
-                    <button type="button" className="primary-action" onClick={onOpenTasks}><Plus size={16} /> Add a task</button>
-                    <button type="button" onClick={onOpenCalendar}><CalendarPlus size={16} /> Plan an event</button>
+                    {activeMode.quickActions.slice(0, 2).map((action) => <button type="button" className={action === activeMode.quickActions[0] ? 'primary-action' : ''} key={action} onClick={() => quickActionClick(action)}>{quickActionIcon(action)} {action === 'create-task' ? 'Add a task' : action === 'add-event' ? 'Plan an event' : action === 'record-expense' ? 'Record expense' : action === 'create-goal' ? 'Create goal' : action === 'record-habit' ? 'Record habit' : 'Ask assistant'}</button>)}
                   </div>
                 </div>
                 <div className="overview-stats">
@@ -774,7 +929,7 @@ export function ReferenceDashboard({
                 </div>
               </Panel>
 
-              <Panel title="Today's progress" className="widget-progress">
+              <Panel {...widgetProps('progress')} title="Today's progress" className="widget-progress">
                 {dailyProgress.total ? (
                   <div className="daily-progress-content">
                     <span className="daily-progress-ring" style={{ background: `conic-gradient(var(--accent-cyan) ${dailyProgress.percentage}%, rgba(148, 163, 184, .18) ${dailyProgress.percentage}% 100%)` }}>
@@ -793,7 +948,7 @@ export function ReferenceDashboard({
                 )}
               </Panel>
 
-              <Panel title="Your priorities" className="widget-tasks" action={<button type="button" className="panel-action" onClick={onOpenTasks}><Plus size={14} /> New task</button>}>
+              <Panel {...widgetProps('tasks')} title="Your priorities" className="widget-tasks" action={<button type="button" className="panel-action" onClick={onOpenTasks}><Plus size={14} /> New task</button>}>
                 <div className="priority-task-list">
                   {priorityTasks.length ? priorityTasks.map((task) => (
                     <div className="priority-task-row" key={task.id}>
@@ -812,7 +967,7 @@ export function ReferenceDashboard({
                 </div>
               </Panel>
 
-              <Panel title="Your schedule" className="widget-calendar" action={<button type="button" className="text-action" onClick={onOpenCalendar}>Open calendar <ArrowRight size={14} /></button>}>
+              <Panel {...widgetProps('calendar')} title="Your schedule" className="widget-calendar" action={<button type="button" className="text-action" onClick={onOpenCalendar}>Open calendar <ArrowRight size={14} /></button>}>
                 <div className="calendar-toolbar">
                   <div className="calendar-period-controls">
                     <button type="button" onClick={() => shiftCalendar(-1)} aria-label={`Previous ${calendarView}`}><ChevronLeft size={16} /></button>
@@ -827,7 +982,7 @@ export function ReferenceDashboard({
                     ))}
                   </div>
                 </div>
-                <CalendarDateSelector dateKey={calendarDateKey} view={calendarView} events={events} tasks={tasks} habits={habits} todayKey={todayKey} onSelectDate={setCalendarDateKey} onOpenTasks={onOpenTasks} onOpenHabits={onOpenHabits} />
+                <CalendarDateSelector dateKey={calendarDateKey} view={calendarView} events={events} tasks={tasks} habits={habits} todayKey={todayKey} firstDayOfWeek={personalization.general.firstDayOfWeek} timeZone={personalization.general.timeZone} onSelectDate={setCalendarDateKey} onOpenTasks={onOpenTasks} onOpenHabits={onOpenHabits} />
                 <div className="dashboard-agenda">
                   <h3>Schedule · {formatKenyaDate(calendarDate)}</h3>
                   {selectedDateEvents.length ? selectedDateEvents.map((event) => (
@@ -839,7 +994,7 @@ export function ReferenceDashboard({
                 </div>
               </Panel>
 
-              <Panel title="Habits" className="widget-habits" action={<button type="button" className="panel-action" onClick={onOpenHabits}><Plus size={14} /> Add habit</button>}>
+              <Panel {...widgetProps('habits')} title="Habits" className="widget-habits" action={<button type="button" className="panel-action" onClick={onOpenHabits}><Plus size={14} /> Add habit</button>}>
                 {habits.length ? (
                   <div className="dashboard-habit-list">
                     {habits.slice(0, 4).map((habit) => (
@@ -853,7 +1008,7 @@ export function ReferenceDashboard({
                 ) : <div className="dashboard-empty"><span><Flame size={20} /></span><p>No habits tracked yet. Start with one small routine.</p></div>}
               </Panel>
 
-              <Panel title="Goals" className="widget-goals" action={<button type="button" className="panel-action" onClick={onOpenGoals}><Plus size={14} /> Add goal</button>}>
+              <Panel {...widgetProps('goals')} title="Goals" className="widget-goals" action={<button type="button" className="panel-action" onClick={onOpenGoals}><Plus size={14} /> Add goal</button>}>
                 {goals.length ? (
                   <div className="dashboard-goal-list">
                     {goals.slice(0, 4).map((goal) => (
@@ -867,7 +1022,7 @@ export function ReferenceDashboard({
                 ) : <div className="dashboard-empty"><span><Target size={20} /></span><p>No goals yet. Create one when you are ready to define a milestone.</p></div>}
               </Panel>
 
-              <Panel title="Money overview" className="widget-finance" action={<button type="button" className="text-action" onClick={onOpenFinance}>Open finances <ArrowRight size={14} /></button>}>
+              <Panel {...widgetProps('finance')} title="Money overview" className="widget-finance" action={<button type="button" className="text-action" onClick={onOpenFinance}>Open finances <ArrowRight size={14} /></button>}>
                 {financeHasData ? (
                   <>
                     <div className="finance-topline">
@@ -883,6 +1038,42 @@ export function ReferenceDashboard({
                     </div>
                   </>
                 ) : <div className="dashboard-empty"><span><Wallet size={20} /></span><p>No financial activity yet. Record an income or expense to see your overview.</p></div>}
+              </Panel>
+
+              <Panel {...widgetProps('notifications')} title="Important reminders" action={<button type="button" className="text-action" onClick={onOpenNotifications}>View all <ArrowRight size={14} /></button>}>
+                {intelligence.notifications.length ? <div className="personal-widget-list">{[...intelligence.notifications].reverse().slice(0, 4).map((item) => <button type="button" key={item.id} onClick={onOpenNotifications}><strong>{item.title}</strong><small>{item.description}</small></button>)}</div> : <div className="dashboard-empty"><span><Bell size={18} /></span><p>No saved reminders yet.</p></div>}
+              </Panel>
+
+              <Panel {...widgetProps('notes')} title="Personal notes" action={<span className="widget-note-count">{personalization.notes.length}/100</span>}>
+                <form className="personal-note-form" onSubmit={(event) => {
+                  event.preventDefault();
+                  const text = noteDraft.trim();
+                  if (!text || personalization.notes.length >= 100) return;
+                  onUpdatePersonalization({ ...personalization, notes: [{ id: `note-${Date.now()}`, text: text.slice(0, 2000), updatedAt: new Date().toISOString() }, ...personalization.notes].slice(0, 100) });
+                  setNoteDraft('');
+                }}><label className="sr-only" htmlFor="dashboard-note">Add a personal note</label><input id="dashboard-note" value={noteDraft} maxLength={2000} onChange={(event) => setNoteDraft(event.target.value)} placeholder="Capture a thought…" /><button type="submit" aria-label="Save personal note" disabled={!noteDraft.trim()}><Plus size={15} /></button></form>
+                <div className="personal-widget-list">{personalization.notes.slice(0, 4).map((note) => <article key={note.id}><p>{note.text}</p><button type="button" onClick={() => onUpdatePersonalization({ ...personalization, notes: personalization.notes.filter((item) => item.id !== note.id) })} aria-label="Delete note"><X size={14} /></button></article>)}</div>
+              </Panel>
+
+              <Panel {...widgetProps('deadlines')} title="Upcoming deadlines" action={<button type="button" className="text-action" onClick={onOpenTasks}>Open tasks <ArrowRight size={14} /></button>}>
+                {upcomingDeadlines.length ? <div className="personal-widget-list">{upcomingDeadlines.map((task) => <button type="button" key={task.id} onClick={onOpenTasks}><strong>{task.title}</strong><small>{getTaskDeadlineLabel(task, now)}</small></button>)}</div> : <p className="personalization-empty">No task deadlines in the next seven days.</p>}
+              </Panel>
+
+              <Panel {...widgetProps('weekly-performance')} title="Weekly performance" action={<button type="button" className="text-action" onClick={() => onSelectTab('Reports')}>Reports <ArrowRight size={14} /></button>}>
+                <div className="personal-performance-stat"><strong>{taskCompletionsThisWeek}</strong><span>task completions recorded in the last seven days</span></div>
+                <p className="personalization-empty">A completion count reflects tasks marked done in LifeOS, not time spent.</p>
+              </Panel>
+
+              <Panel {...widgetProps('quick-actions')} title="Quick actions">
+                <div className="personal-quick-actions">{activeMode.quickActions.map((action) => <button type="button" key={action} onClick={() => quickActionClick(action)}>{quickActionIcon(action)}{action === 'create-task' ? 'Create task' : action === 'add-event' ? 'Add event' : action === 'record-expense' ? 'Record expense' : action === 'create-goal' ? 'Create goal' : action === 'record-habit' ? 'Record habit' : action === 'add-note' ? 'Create a note' : 'Open assistant'}</button>)}</div>
+              </Panel>
+
+              <Panel {...widgetProps('daily-briefing')} title="Daily briefing">
+                <div className="daily-briefing-copy"><strong>{getKenyaGreeting(now)}, {getFirstName(userName)}.</strong><p>{dailyProgress.tasksDueToday} tasks are due today, {selectedDateEvents.length} calendar items are on your selected date, and {habits.length - completedHabitsToday} habits remain unchecked.</p></div>
+              </Panel>
+
+              <Panel {...widgetProps('recommendations')} title="Adaptive recommendations" action={<button type="button" className="text-action" onClick={() => onSelectTab('Settings')}>Personalise <ArrowRight size={14} /></button>}>
+                {lifeInsights.length ? <div className="personal-widget-list">{lifeInsights.slice(0, 3).map((insight) => <article key={insight.id}><strong>{insight.title}</strong><small>{insight.explanation}</small></article>)}</div> : <p className="personalization-empty">No suggestions are available from your current records.</p>}
               </Panel>
             </div>
           ) : (
@@ -911,6 +1102,12 @@ export function ReferenceDashboard({
               userName={userName}
               now={now}
               onUpdateProfile={onUpdateProfile}
+              intelligence={intelligence}
+              onUpdateIntelligence={onUpdateIntelligence}
+              personalization={personalization}
+              onUpdatePersonalization={onUpdatePersonalization}
+              onExportWorkspace={onExportWorkspace}
+              onDeleteAccount={onDeleteAccount}
               calendarDateKey={calendarDateKey}
               calendarView={calendarView}
               onShiftCalendar={shiftCalendar}

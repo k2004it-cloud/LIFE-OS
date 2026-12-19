@@ -9,6 +9,9 @@ export interface LifeState {
   goals: unknown[];
   finance: unknown;
   profile: Record<string, unknown>;
+  activityEvents?: unknown[];
+  intelligence?: { aiEnabled?: boolean };
+  personalization?: unknown;
 }
 
 export class AuthenticationError extends Error {
@@ -33,6 +36,12 @@ export async function getAuthenticatedUserId(accessToken: string): Promise<strin
   const { data, error } = await getAdminClient().auth.getUser(accessToken);
   if (error || !data.user) throw new AuthenticationError();
   return data.user.id;
+}
+
+export async function deleteAuthenticatedUser(accessToken: string): Promise<void> {
+  const userId = await getAuthenticatedUserId(accessToken);
+  const { error } = await getAdminClient().auth.admin.deleteUser(userId);
+  if (error) throw error;
 }
 
 export async function getUserState(userId: string): Promise<LifeState> {

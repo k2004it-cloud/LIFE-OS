@@ -93,29 +93,39 @@ async function getCurrentSession() {
   return data.session;
 }
 
-export async function getState(_token: string): Promise<WorkspaceState> {
+export async function getState(_token: string): Promise<{ state: WorkspaceState; revision: string | null }> {
   const client = getClient();
   const session = await getCurrentSession();
   const { data, error } = await client
     .from('lifeos_user_data')
-    .select('state')
+    .select('state, updated_at')
     .eq('user_id', session.user.id)
     .maybeSingle();
   if (error) throw error;
   const profile = session.user.user_metadata.lifeos_profile as LifeProfile | undefined;
-  return normalizeWorkspaceState(data?.state ?? createEmptyWorkspaceState(profile), profile);
+  return { state: normalizeWorkspaceState(data?.state ?? createEmptyWorkspaceState(profile), profile), revision: data?.updated_at ?? null };
 }
 
-export async function saveState<T>(_token: string, state: T): Promise<T> {
+export class WorkspaceConflictError extends Error {
+  constructor() { super('This workspace changed on another device. Reload the latest version before saving more changes.'); this.name = 'WorkspaceConflictError'; }
+}
+
+export async function saveState<T>(_token: string, state: T, expectedRevision: string | null): Promise<string> {
   const client = getClient();
   const session = await getCurrentSession();
-  const { error } = await client.from('lifeos_user_data').upsert({
-    user_id: session.user.id,
-    state,
-    updated_at: new Date().toISOString(),
-  });
-  if (error) throw error;
-  return state;
+  const currentTime = Date.now();
+  const previousTime = expectedRevision ? Date.parse(expectedRevision) : 0;
+  const updatedAt = new Date(Math.max(currentTime, Number.isFinite(previousTime) ? previousTime + 1 : 0)).toISOString();
+  const query = expectedRevision
+    ? client.from('lifeos_user_data').update({ state, updated_at: updatedAt }).eq('user_id', session.user.id).eq('updated_at', expectedRevision)
+    : client.from('lifeos_user_data').insert({ user_id: session.user.id, state, updated_at: updatedAt });
+  const { data, error } = await query.select('updated_at').maybeSingle();
+  if (error) {
+    if (!expectedRevision && error.code === '23505') throw new WorkspaceConflictError();
+    throw error;
+  }
+  if (!data?.updated_at) throw new WorkspaceConflictError();
+  return data.updated_at as string;
 }
 
 export async function aiChat(_token: string, message: string): Promise<{ answer: string }> {
@@ -133,4 +143,16 @@ export async function aiChat(_token: string, message: string): Promise<{ answer:
     throw new Error((body as { error?: string }).error || `AI request failed (${response.status}).`);
   }
   return body as { answer: string };
+}
+
+export async function deleteAccount(_token: string): Promise<void> {
+  const session = await getCurrentSession();
+  const response = await fetch('/api/account/delete', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${session.access_token}` },
+  });
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error((body as { error?: string }).error || `Account deletion failed (${response.status}).`);
+  const { error } = await getClient().auth.signOut({ scope: 'local' });
+  if (error) throw error;
 }

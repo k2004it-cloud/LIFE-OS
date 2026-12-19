@@ -7,9 +7,10 @@ interface ExploreAIModalProps {
   isOpen: boolean;
   onClose: () => void;
   token: string;
+  isEnabled: boolean;
 }
 
-export const ExploreAIModal: React.FC<ExploreAIModalProps> = ({ isOpen, onClose, token }) => {
+export const ExploreAIModal: React.FC<ExploreAIModalProps> = ({ isOpen, onClose, token, isEnabled }) => {
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const [messages, setMessages] = useState<Array<{ role: 'assistant' | 'user'; text: string }>>([
@@ -31,6 +32,7 @@ export const ExploreAIModal: React.FC<ExploreAIModalProps> = ({ isOpen, onClose,
 
   const send = async (event: React.FormEvent) => {
     event.preventDefault();
+    if (!isEnabled) return;
     const text = message.trim();
     if (!text || busy) return;
     setMessage('');
@@ -78,6 +80,9 @@ export const ExploreAIModal: React.FC<ExploreAIModalProps> = ({ isOpen, onClose,
         </div>
 
         <div className="p-5 relative z-10">
+          {!isEnabled ? (
+            <div className="rounded-2xl border border-slate-700 bg-slate-900/70 p-5 text-sm leading-relaxed text-slate-200">The AI assistant is turned off in your LifeOS settings. Turn it on there if you want to use it.</div>
+          ) : <>
           <div className="h-72 overflow-y-auto space-y-3" aria-live="polite">
             {messages.map((chat, index) => (
               <div key={index} className={`flex ${chat.role === 'user' ? 'justify-end' : 'justify-start'}`}>
@@ -93,6 +98,7 @@ export const ExploreAIModal: React.FC<ExploreAIModalProps> = ({ isOpen, onClose,
           <p className="mt-2 text-[10px] leading-4 text-slate-400">
             Powered by Google Gemini. Relevant LifeOS data may be sent to Google to answer; avoid sharing highly sensitive details.
           </p>
+          </>}
         </div>
       </div>
     </div>

@@ -1,12 +1,18 @@
-import { createEmptyFinance, createEmptyProfile, createEmptyWorkspaceState } from './emptyState';
+import { createDefaultIntelligenceSettings, createDefaultPersonalization, createEmptyFinance, createEmptyProfile, createEmptyWorkspaceState } from './emptyState';
 import type {
   CalendarEvent,
+  ActivityEvent,
+  AutomationExecution,
+  AutomationKind,
+  AutomationRule,
   FinancialData,
   FinancialTransaction,
   Goal,
   GoalMilestone,
   Habit,
   HabitRecord,
+  IntelligenceSettings,
+  LifeNotification,
   LifeProfile,
   MonthlyBudget,
   Recurrence,
@@ -15,6 +21,13 @@ import type {
   TaskAttachment,
   TaskSubtask,
   WorkspaceState,
+  DashboardWidgetId,
+  DashboardWidgetSize,
+  GeneralPreferences,
+  NavItem,
+  PersonalizationSettings,
+  QuickActionId,
+  ThemePreferences,
 } from '../types';
 
 type DataRecord = Record<string, unknown>;
@@ -50,6 +63,11 @@ function optionalNumber(source: DataRecord, key: string, path: string): number |
     throw new Error(`Saved LifeOS data is invalid: ${path}.${key} must be a finite number.`);
   }
   return value;
+}
+
+function isClockTime(value: string): boolean {
+  const match = /^(\d{2}):(\d{2})$/.exec(value);
+  return Boolean(match && Number(match[1]) < 24 && Number(match[2]) < 60);
 }
 
 function optionalStringArray(source: DataRecord, key: string, path: string): string[] {
@@ -372,6 +390,208 @@ function normalizeProfile(value: unknown, fallback?: LifeProfile): LifeProfile {
   };
 }
 
+const automationKinds: AutomationKind[] = ['deadline-reminders', 'daily-briefing', 'habit-checkin', 'budget-alerts', 'goal-progress', 'monthly-financial-summary'];
+const notificationCategories = ['tasks', 'calendar', 'habits', 'finance', 'goals', 'briefing'] as const;
+
+function normalizeIntelligence(value: unknown): IntelligenceSettings {
+  const defaults = createDefaultIntelligenceSettings();
+  if (value === undefined || value === null) return defaults;
+  const source = record(value, 'intelligence');
+  const categorySource = source.notificationCategories === undefined ? {} : record(source.notificationCategories, 'intelligence.notificationCategories');
+  const rawRules = source.automationRules === undefined ? defaults.automationRules : source.automationRules;
+  if (!Array.isArray(rawRules)) throw new Error('Saved LifeOS data is invalid: intelligence.automationRules must be a list.');
+  const rules = new Map<AutomationKind, AutomationRule>();
+  for (const [index, value] of rawRules.entries()) {
+    const rule = record(value, `intelligence.automationRules[${index}]`);
+    const id = requiredString(rule, 'id', `intelligence.automationRules[${index}]`);
+    if (!automationKinds.includes(id as AutomationKind) || typeof rule.enabled !== 'boolean') {
+      throw new Error(`Saved LifeOS data is invalid: intelligence.automationRules[${index}] is unsupported.`);
+    }
+    rules.set(id as AutomationKind, { id: id as AutomationKind, enabled: rule.enabled });
+  }
+  const activityEvents = optionalArray(source, 'activityEvents', 'intelligence', (value, index): ActivityEvent => {
+    const path = `intelligence.activityEvents[${index}]`;
+    const item = record(value, path);
+    if (item.entityType !== 'task' || (item.action !== 'completed' && item.action !== 'reopened' && item.action !== 'rescheduled')) throw new Error(`Saved LifeOS data is invalid: ${path} has an unsupported action.`);
+    const occurredAt = requiredString(item, 'occurredAt', path);
+    if (!Number.isFinite(Date.parse(occurredAt))) throw new Error(`Saved LifeOS data is invalid: ${path}.occurredAt must be a timestamp.`);
+    const previousDueAt = optionalString(item, 'previousDueAt', path);
+    const newDueAt = optionalString(item, 'newDueAt', path);
+    if ((previousDueAt && !Number.isFinite(Date.parse(previousDueAt))) || (newDueAt && !Number.isFinite(Date.parse(newDueAt)))) throw new Error(`Saved LifeOS data is invalid: ${path} has an invalid due date.`);
+    return { id: requiredString(item, 'id', path), entityType: 'task', entityId: requiredString(item, 'entityId', path), entityTitle: requiredString(item, 'entityTitle', path), action: item.action, occurredAt, ...(previousDueAt ? { previousDueAt } : {}), ...(newDueAt ? { newDueAt } : {}) };
+  });
+  const notifications = optionalArray(source, 'notifications', 'intelligence', (value, index): LifeNotification => {
+    const path = `intelligence.notifications[${index}]`;
+    const item = record(value, path);
+    const category = requiredString(item, 'category', path);
+    if (!(notificationCategories as readonly string[]).includes(category)) throw new Error(`Saved LifeOS data is invalid: ${path}.category is unsupported.`);
+    const createdAt = requiredString(item, 'createdAt', path);
+    const readAt = optionalString(item, 'readAt', path);
+    if (!Number.isFinite(Date.parse(createdAt)) || (readAt && !Number.isFinite(Date.parse(readAt)))) throw new Error(`Saved LifeOS data is invalid: ${path} has an invalid timestamp.`);
+    return { id: requiredString(item, 'id', path), sourceKey: requiredString(item, 'sourceKey', path), category: category as LifeNotification['category'], title: requiredString(item, 'title', path), description: requiredString(item, 'description', path), createdAt, ...(readAt ? { readAt } : {}) };
+  });
+  const automationHistory = optionalArray(source, 'automationHistory', 'intelligence', (value, index): AutomationExecution => {
+    const path = `intelligence.automationHistory[${index}]`;
+    const item = record(value, path);
+    const ruleId = requiredString(item, 'ruleId', path);
+    if (!automationKinds.includes(ruleId as AutomationKind) || (item.result !== 'notification-created' && item.result !== 'skipped')) throw new Error(`Saved LifeOS data is invalid: ${path} is unsupported.`);
+    const executedAt = requiredString(item, 'executedAt', path);
+    if (!Number.isFinite(Date.parse(executedAt))) throw new Error(`Saved LifeOS data is invalid: ${path}.executedAt must be a timestamp.`);
+    return { id: requiredString(item, 'id', path), ruleId: ruleId as AutomationKind, sourceKey: requiredString(item, 'sourceKey', path), executedAt, result: item.result };
+  });
+  return {
+    aiEnabled: source.aiEnabled === undefined ? defaults.aiEnabled : typeof source.aiEnabled === 'boolean' ? source.aiEnabled : (() => { throw new Error('Saved LifeOS data is invalid: intelligence.aiEnabled must be boolean.'); })(),
+    browserNotifications: source.browserNotifications === undefined ? defaults.browserNotifications : typeof source.browserNotifications === 'boolean' ? source.browserNotifications : (() => { throw new Error('Saved LifeOS data is invalid: intelligence.browserNotifications must be boolean.'); })(),
+    notificationFrequency: source.notificationFrequency === undefined ? defaults.notificationFrequency : source.notificationFrequency === 'immediate' || source.notificationFrequency === 'daily-digest' ? source.notificationFrequency : (() => { throw new Error('Saved LifeOS data is invalid: intelligence.notificationFrequency is unsupported.'); })(),
+    notificationCategories: Object.fromEntries(notificationCategories.map((category) => {
+      const enabled = categorySource[category];
+      if (enabled !== undefined && typeof enabled !== 'boolean') throw new Error(`Saved LifeOS data is invalid: intelligence.notificationCategories.${category} must be boolean.`);
+      return [category, enabled ?? defaults.notificationCategories[category]];
+    })) as IntelligenceSettings['notificationCategories'],
+    automationRules: defaults.automationRules.map((rule) => rules.get(rule.id) ?? rule),
+    activityEvents: activityEvents.slice(-500),
+    notifications: notifications.slice(-200),
+    automationHistory: automationHistory.slice(-500),
+  };
+}
+
+const widgetIds: DashboardWidgetId[] = ['intelligence', 'overview', 'progress', 'tasks', 'calendar', 'habits', 'goals', 'finance', 'notifications', 'notes', 'deadlines', 'weekly-performance', 'quick-actions', 'daily-briefing', 'recommendations'];
+const widgetSizes: DashboardWidgetSize[] = ['small', 'medium', 'large', 'wide'];
+const quickActionIds: QuickActionId[] = ['create-task', 'add-event', 'record-expense', 'create-goal', 'record-habit', 'assistant', 'add-note'];
+const navItems: NavItem[] = ['Dashboard', 'Tasks', 'Calendar', 'Habits', 'Finance', 'Goals', 'AI Assistant', 'Reports', 'Settings', 'Help & Support'];
+
+function normalizePersonalization(value: unknown): PersonalizationSettings {
+  const defaults = createDefaultPersonalization();
+  if (value === undefined || value === null) return defaults;
+  const source = record(value, 'personalization');
+  const rawLayouts = source.layouts === undefined ? defaults.layouts : source.layouts;
+  if (!Array.isArray(rawLayouts) || rawLayouts.length > 30) throw new Error('Saved LifeOS data is invalid: personalization.layouts must be a list of at most 30 layouts.');
+  const layouts = rawLayouts.map((value, index) => {
+    const path = `personalization.layouts[${index}]`;
+    const layout = record(value, path);
+    if (!Array.isArray(layout.widgets)) throw new Error(`Saved LifeOS data is invalid: ${path}.widgets must be a list.`);
+    const widgets = layout.widgets.map((value, widgetIndex) => {
+      const widgetPath = `${path}.widgets[${widgetIndex}]`;
+      const widget = record(value, widgetPath);
+      const id = requiredString(widget, 'id', widgetPath);
+      if (!widgetIds.includes(id as DashboardWidgetId) || typeof widget.visible !== 'boolean' || !widgetSizes.includes(widget.size as DashboardWidgetSize)) throw new Error(`Saved LifeOS data is invalid: ${widgetPath} is unsupported.`);
+      return { id: id as DashboardWidgetId, visible: widget.visible, size: widget.size as DashboardWidgetSize };
+    });
+    if (new Set(widgets.map((widget) => widget.id)).size !== widgets.length) throw new Error(`Saved LifeOS data is invalid: ${path} contains duplicate widgets.`);
+    return { id: requiredString(layout, 'id', path), name: requiredString(layout, 'name', path).slice(0, 50), widgets };
+  });
+  if (!layouts.length || new Set(layouts.map((layout) => layout.id)).size !== layouts.length) throw new Error('Saved LifeOS data is invalid: personalization must have unique dashboard layouts.');
+
+  const themeSource = source.theme === undefined ? {} : record(source.theme, 'personalization.theme');
+  const defaultTheme = defaults.theme;
+  const mode = themeSource.mode ?? defaultTheme.mode;
+  const background = themeSource.background ?? defaultTheme.background;
+  const density = themeSource.density ?? defaultTheme.density;
+  const textSize = themeSource.textSize ?? defaultTheme.textSize;
+  const animations = themeSource.animations ?? defaultTheme.animations;
+  const accentColor = themeSource.accentColor ?? defaultTheme.accentColor;
+  if (!['dark', 'light', 'system'].includes(String(mode)) || !['image', 'gradient', 'plain'].includes(String(background)) || !['comfortable', 'compact'].includes(String(density)) || !['normal', 'large'].includes(String(textSize)) || typeof animations !== 'boolean' || typeof accentColor !== 'string' || !/^#[0-9a-f]{6}$/i.test(accentColor)) throw new Error('Saved LifeOS data is invalid: personalization.theme contains unsupported settings.');
+
+  const generalSource = source.general === undefined ? {} : record(source.general, 'personalization.general');
+  const generalDefaults = defaults.general;
+  const landingPage = generalSource.landingPage ?? generalDefaults.landingPage;
+  const dateFormat = generalSource.dateFormat ?? generalDefaults.dateFormat;
+  const timeFormat = generalSource.timeFormat ?? generalDefaults.timeFormat;
+  const navigationStyle = generalSource.navigationStyle ?? generalDefaults.navigationStyle;
+  const defaultCalendarView = generalSource.defaultCalendarView ?? generalDefaults.defaultCalendarView;
+  const firstDayOfWeek = generalSource.firstDayOfWeek ?? generalDefaults.firstDayOfWeek;
+  const defaultEventDuration = generalSource.defaultEventDuration ?? generalDefaults.defaultEventDuration;
+  const workingDaysValue = generalSource.workingDays ?? generalDefaults.workingDays;
+  const dailyTaskLimit = generalSource.dailyTaskLimit ?? generalDefaults.dailyTaskLimit;
+  const reminderIntervalMinutes = generalSource.reminderIntervalMinutes ?? generalDefaults.reminderIntervalMinutes;
+  const focusMinutes = generalSource.focusMinutes ?? generalDefaults.focusMinutes;
+  const breakMinutes = generalSource.breakMinutes ?? generalDefaults.breakMinutes;
+  const priorityManagement = generalSource.priorityManagement ?? generalDefaults.priorityManagement;
+  const weeklyPlanningDay = generalSource.weeklyPlanningDay ?? generalDefaults.weeklyPlanningDay;
+  if (!navItems.includes(landingPage as NavItem) || !['en-KE', 'en-US', 'iso'].includes(String(dateFormat)) || !['12h', '24h'].includes(String(timeFormat)) || !['expanded', 'compact'].includes(String(navigationStyle)) || !['month', 'week', 'day'].includes(String(defaultCalendarView)) || typeof firstDayOfWeek !== 'number' || !Number.isInteger(firstDayOfWeek) || firstDayOfWeek < 0 || firstDayOfWeek > 6 || typeof defaultEventDuration !== 'number' || defaultEventDuration < 15 || defaultEventDuration > 240 || !Array.isArray(workingDaysValue) || workingDaysValue.some((day) => typeof day !== 'number' || !Number.isInteger(day) || day < 0 || day > 6) || typeof dailyTaskLimit !== 'number' || dailyTaskLimit < 1 || dailyTaskLimit > 50 || typeof reminderIntervalMinutes !== 'number' || ![5, 10, 15, 30, 60].includes(reminderIntervalMinutes) || typeof focusMinutes !== 'number' || focusMinutes < 10 || focusMinutes > 120 || typeof breakMinutes !== 'number' || breakMinutes < 1 || breakMinutes > 60 || !['manual', 'deadline-first', 'priority-first'].includes(String(priorityManagement)) || typeof weeklyPlanningDay !== 'number' || !Number.isInteger(weeklyPlanningDay) || weeklyPlanningDay < 0 || weeklyPlanningDay > 6) throw new Error('Saved LifeOS data is invalid: personalization.general contains unsupported settings.');
+  const general: GeneralPreferences = {
+    language: 'en',
+    timeZone: optionalString(generalSource, 'timeZone', 'personalization.general') ?? generalDefaults.timeZone,
+    dateFormat: dateFormat as GeneralPreferences['dateFormat'],
+    timeFormat: timeFormat as GeneralPreferences['timeFormat'],
+    firstDayOfWeek,
+    landingPage: landingPage as NavItem,
+    navigationStyle: navigationStyle as GeneralPreferences['navigationStyle'],
+    defaultCalendarView: defaultCalendarView as GeneralPreferences['defaultCalendarView'],
+    defaultEventDuration,
+    workingDays: [...new Set(workingDaysValue as number[])],
+    workingStart: optionalString(generalSource, 'workingStart', 'personalization.general') ?? generalDefaults.workingStart,
+    workingEnd: optionalString(generalSource, 'workingEnd', 'personalization.general') ?? generalDefaults.workingEnd,
+    dailyTaskLimit, reminderIntervalMinutes, focusMinutes, breakMinutes,
+    priorityManagement: priorityManagement as GeneralPreferences['priorityManagement'], weeklyPlanningDay,
+  };
+  try { new Intl.DateTimeFormat('en', { timeZone: general.timeZone }).format(new Date()); }
+  catch { throw new Error('Saved LifeOS data is invalid: personalization.general.timeZone must be a valid time zone.'); }
+  if (!isClockTime(general.workingStart) || !isClockTime(general.workingEnd)) throw new Error('Saved LifeOS data is invalid: personalization.general working hours must use HH:mm.');
+
+  const rawModes = source.modes === undefined ? defaults.modes : source.modes;
+  if (!Array.isArray(rawModes) || rawModes.length > 20) throw new Error('Saved LifeOS data is invalid: personalization.modes must be a list.');
+  const modes = rawModes.map((value, index) => {
+    const path = `personalization.modes[${index}]`;
+    const item = record(value, path);
+    const layoutId = requiredString(item, 'layoutId', path);
+    if (!layouts.some((layout) => layout.id === layoutId)) throw new Error(`Saved LifeOS data is invalid: ${path} references a missing dashboard layout.`);
+    const rawModules = optionalStringArray(item, 'visibleModules', path).filter((module): module is NavItem => navItems.includes(module as NavItem));
+    const rawActions = optionalStringArray(item, 'quickActions', path).filter((action): action is QuickActionId => quickActionIds.includes(action as QuickActionId));
+    return { id: requiredString(item, 'id', path), name: requiredString(item, 'name', path).slice(0, 50), layoutId, visibleModules: [...new Set(['Dashboard' as NavItem, ...rawModules])], quickActions: [...new Set(rawActions)] };
+  });
+  if (!modes.length || new Set(modes.map((item) => item.id)).size !== modes.length) throw new Error('Saved LifeOS data is invalid: personalization must have unique life modes.');
+  const requestedMode = optionalString(source, 'activeModeId', 'personalization') ?? defaults.activeModeId;
+  const activeModeId = modes.some((item) => item.id === requestedMode) ? requestedMode : modes[0].id;
+  const requestedLayout = optionalString(source, 'activeLayoutId', 'personalization') ?? defaults.activeLayoutId;
+  const activeLayoutId = layouts.some((item) => item.id === requestedLayout) ? requestedLayout : modes.find((item) => item.id === activeModeId)!.layoutId;
+
+  const workflows = optionalArray(source, 'workflows', 'personalization', (value, index) => {
+    const path = `personalization.workflows[${index}]`;
+    const item = record(value, path);
+    const schedule = item.schedule ?? 'manual';
+    const scheduledDay = item.scheduledDay ?? 1;
+    const enabled = item.enabled ?? false;
+    if (!['manual', 'daily', 'weekly'].includes(String(schedule)) || typeof scheduledDay !== 'number' || !Number.isInteger(scheduledDay) || scheduledDay < 0 || scheduledDay > 6 || typeof enabled !== 'boolean') throw new Error(`Saved LifeOS data is invalid: ${path} has unsupported scheduling settings.`);
+    const steps = optionalArray(item, 'steps', path, (stepValue, stepIndex) => {
+      const stepPath = `${path}.steps[${stepIndex}]`;
+      const step = record(stepValue, stepPath);
+      const destination = requiredString(step, 'destination', stepPath);
+      if (!navItems.includes(destination as NavItem)) throw new Error(`Saved LifeOS data is invalid: ${stepPath}.destination is unsupported.`);
+      return { id: requiredString(step, 'id', stepPath), title: requiredString(step, 'title', stepPath).slice(0, 100), destination: destination as NavItem };
+    });
+    if (!steps.length || steps.length > 20) throw new Error(`Saved LifeOS data is invalid: ${path} must have between 1 and 20 workflow steps.`);
+    const completedDates = optionalStringArray(item, 'completedDates', path);
+    if (completedDates.some((date) => !/^\d{4}-\d{2}-\d{2}$/.test(date))) throw new Error(`Saved LifeOS data is invalid: ${path}.completedDates must contain dates.`);
+    const completedStepIds = optionalStringArray(item, 'completedStepIds', path).filter((id) => steps.some((step) => step.id === id));
+    const progressDate = optionalString(item, 'progressDate', path);
+    if (progressDate && !/^\d{4}-\d{2}-\d{2}$/.test(progressDate)) throw new Error(`Saved LifeOS data is invalid: ${path}.progressDate must be a date.`);
+    return { id: requiredString(item, 'id', path), name: requiredString(item, 'name', path).slice(0, 60), description: optionalString(item, 'description', path) ?? '', schedule: schedule as 'manual' | 'daily' | 'weekly', scheduledTime: optionalString(item, 'scheduledTime', path) ?? '08:00', scheduledDay, enabled, steps, completedDates, completedStepIds, ...(progressDate ? { progressDate } : {}), ...(optionalString(item, 'lastPromptedDate', path) ? { lastPromptedDate: optionalString(item, 'lastPromptedDate', path) } : {}) };
+  });
+  if (workflows.some((workflow) => !isClockTime(workflow.scheduledTime))) throw new Error('Saved LifeOS data is invalid: personalization workflow times must use HH:mm.');
+  const notes = optionalArray(source, 'notes', 'personalization', (value, index) => {
+    const path = `personalization.notes[${index}]`;
+    const note = record(value, path);
+    const updatedAt = requiredString(note, 'updatedAt', path);
+    if (!Number.isFinite(Date.parse(updatedAt))) throw new Error(`Saved LifeOS data is invalid: ${path}.updatedAt is invalid.`);
+    return { id: requiredString(note, 'id', path), text: requiredString(note, 'text', path).slice(0, 2000), updatedAt };
+  }).slice(-100);
+  const counts = source.interactionCounts === undefined ? {} : record(source.interactionCounts, 'personalization.interactionCounts');
+  const interactionCounts: PersonalizationSettings['interactionCounts'] = {};
+  for (const nav of navItems) {
+    const count = counts[nav];
+    if (count !== undefined) {
+      if (typeof count !== 'number' || !Number.isFinite(count) || count < 0) throw new Error(`Saved LifeOS data is invalid: personalization.interactionCounts.${nav} must be a non-negative number.`);
+      interactionCounts[nav] = Math.min(10_000, Math.floor(count));
+    }
+  }
+  return {
+    activeLayoutId, layouts, theme: { mode: mode as ThemePreferences['mode'], accentColor, background: background as ThemePreferences['background'], density: density as ThemePreferences['density'], textSize: textSize as ThemePreferences['textSize'], animations },
+    general, modes, activeModeId, workflows, notes, interactionCounts,
+    dismissedSuggestions: optionalStringArray(source, 'dismissedSuggestions', 'personalization').slice(-100),
+  };
+}
+
 export function normalizeWorkspaceState(value: unknown, fallbackProfile?: LifeProfile): WorkspaceState {
   const source = record(value, 'root');
   const defaults = createEmptyWorkspaceState(fallbackProfile ?? createEmptyProfile());
@@ -389,5 +609,7 @@ export function normalizeWorkspaceState(value: unknown, fallbackProfile?: LifePr
     goals: (goals as unknown[]).map(normalizeGoal),
     finance: normalizeFinance(source.finance),
     profile: normalizeProfile(source.profile, fallbackProfile ?? defaults.profile),
+    intelligence: normalizeIntelligence(source.intelligence),
+    personalization: normalizePersonalization(source.personalization),
   };
 }

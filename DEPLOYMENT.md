@@ -1,5 +1,8 @@
 # Production Supabase and Vercel setup
 
+For the Phase 3 intelligence scope, implemented predictions, data limits, security boundaries, and follow-on stages, see [`PHASE3.md`](./PHASE3.md).
+For Phase 4 personalisation, workspace sync, theme settings, workflows, and verification limits, see [`PHASE4.md`](./PHASE4.md).
+
 The app is prepared for Supabase Auth, a row-level-security-protected Supabase table, and Vercel API functions. No project credentials are included in source control.
 
 ## 1. Configure Supabase and Gemini for production
@@ -27,6 +30,8 @@ The app is prepared for Supabase Auth, a row-level-security-protected Supabase t
 6. Test registration, sign-in, saving data, AI chat, and sign-out on the deployed site.
 
 The `/api` handlers in `api/` run as Vercel Functions in production. No local server is required for the deployed app.
+
+Automations currently run in the signed-in browser while LifeOS is open and online. Enable rules and notification preferences in **Settings**. Browser delivery requires granting browser permission and is not background web push. A server scheduler and push subscription service have not been configured.
 
 Never put `SUPABASE_SERVICE_ROLE_KEY` in a `VITE_` variable, client code, or a public repository.
 

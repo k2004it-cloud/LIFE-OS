@@ -1,4 +1,4 @@
-import { formatKenyaTime, getKenyaDateKey } from '../kenyaTime';
+import { formatKenyaTime, getKenyaClockKey, getKenyaDateKey } from '../kenyaTime';
 import type { CalendarEvent, FinancialData, Goal, Habit, Recurrence, SavingsContribution, Task } from '../types';
 
 export interface TaskSummary {
@@ -51,7 +51,7 @@ export function getTaskDueAtOnDate(task: Task, dateKey: string): Date | null {
   const anchorDate = getTaskDueDate(task);
   if (!anchorDate || !isTaskDueOnDate(task, dateKey)) return null;
   if (!task.recurrence || task.recurrence === 'none') return anchorDate;
-  const anchorTime = formatKenyaTime(anchorDate).slice(0, 5);
+  const anchorTime = getKenyaClockKey(anchorDate);
   const occurrence = new Date(`${dateKey}T${anchorTime}:00+03:00`);
   return Number.isFinite(occurrence.getTime()) ? occurrence : null;
 }
@@ -294,7 +294,7 @@ export function getCalendarItemsOnDate(
   const taskItems = tasks.flatMap((task) => {
     const anchorDate = getTaskDueDate(task);
     if (!anchorDate || !isTaskDueOnDate(task, dateKey)) return [];
-    const anchorTime = formatKenyaTime(anchorDate).slice(0, 5);
+    const anchorTime = getKenyaClockKey(anchorDate);
     const dueDate = new Date(`${dateKey}T${anchorTime}:00+03:00`);
     const startTime = formatKenyaTime(dueDate);
     return [{
