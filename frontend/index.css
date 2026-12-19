@@ -34,7 +34,7 @@ button {
   font: inherit;
 }
 
-button:focus-visible {
+button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
   outline: 2px solid #23caff;
   outline-offset: 2px;
 }
@@ -255,7 +255,9 @@ button:focus-visible {
 
 .dashboard-panel {
   min-width: 0;
-  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  overflow: visible;
   border: 1px solid var(--panel-border);
   border-radius: 9px;
   background:
@@ -264,9 +266,12 @@ button:focus-visible {
   box-shadow:
     inset 0 1px 0 rgba(151, 196, 255, 0.06),
     0 5px 16px rgba(0, 0, 0, 0.2);
+  transition: border-color 160ms ease, box-shadow 160ms ease;
 }
+.dashboard-panel:hover { border-color: rgba(93, 151, 227, .55); box-shadow: inset 0 1px 0 rgba(151, 196, 255, .08), 0 10px 28px rgba(0, 0, 0, .25); }
 
 .panel-heading {
+  flex: 0 0 auto;
   min-height: 32px;
   padding: 4px 8px;
   display: flex;
@@ -274,17 +279,19 @@ button:focus-visible {
   justify-content: space-between;
   gap: 5px;
   border-bottom: 1px solid rgba(78, 118, 188, 0.28);
+  border-radius: 12px 12px 0 0;
   background: linear-gradient(90deg, rgba(26, 61, 133, 0.42), rgba(13, 30, 66, 0.08));
 }
 
 .panel-heading h2 {
-  overflow: hidden;
+  min-width: 0;
+  overflow: visible;
   margin: 0;
   color: #f1f5ff;
   font: 600 16px/1.2 'Outfit', sans-serif;
   letter-spacing: -0.1px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 .panel-heading h2 span {
@@ -292,10 +299,15 @@ button:focus-visible {
 }
 
 .panel-content {
-  height: calc(100% - 32px);
+  flex: 1 1 auto;
+  height: auto;
+  min-width: 0;
   min-height: 0;
+  overflow-wrap: anywhere;
   padding: 8px;
 }
+.dashboard-grid > *, .selected-page > *, .page-summary > *, .dashboard-panel { min-width: 0; }
+.page-habits-grid > *, .page-goals-grid > *, .page-help-grid > *, .notification-category-list > * { min-width: 0; }
 
 .widget-overview,
 .widget-tasks,
@@ -640,7 +652,7 @@ button:focus-visible {
 .lifeos-alarm-dialog button.alarm-stop-button { border-color: #2787ef; color: #fff; background: #1176e7; }
 @keyframes alarm-arrive { from { opacity: 0; transform: translateY(12px) scale(.98); } to { opacity: 1; transform: translateY(0) scale(1); } }
 @media (prefers-reduced-motion: reduce) { .lifeos-alarm-dialog { animation: none; } }
-@media (max-width: 640px) { .alarm-create-form { grid-template-columns: 1fr 1fr; } .alarm-create-form > button { grid-column: 1 / -1; justify-content: center; } .alarm-row { flex-wrap: wrap; } .alarm-row > div { flex-basis: 100%; } .lifeos-notification-popup { top: max(10px, env(safe-area-inset-top)); right: 10px; } }
+@media (max-width: 640px) { .alarm-create-form { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .alarm-create-form > button { grid-column: 1 / -1; justify-content: center; } .alarm-device-picker > label { align-items: stretch; flex-direction: column; } .alarm-device-picker input[type="file"] { width: 100%; max-width: 100%; } .alarm-row { flex-wrap: wrap; } .alarm-row > div { flex-basis: 100%; } .lifeos-notification-popup { top: max(10px, env(safe-area-inset-top)); right: 10px; } }
 
 .calendar-toolbar {
   min-height: 20px;
@@ -899,6 +911,7 @@ button:focus-visible {
 .page-month-grid button:disabled { border-color: transparent; background: transparent; cursor: default; }
 .page-habits-grid, .page-goals-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
 .page-habit-card, .page-goal-card, .page-add-goal { min-height: 175px; display: grid; justify-items: center; align-content: center; gap: 9px; padding: 14px; border: 1px solid rgba(76, 115, 190, 0.35); border-radius: 8px; color: #e6edfa; background: linear-gradient(145deg, rgba(20, 39, 74, 0.58), rgba(8, 17, 39, 0.68)); }
+.page-habit-card, .page-goal-card, .page-add-goal { overflow-wrap: anywhere; text-align: center; }
 .page-habit-card { cursor: pointer; }
 .page-habit-card .ring { width: 76px; height: 76px; }
 .page-habit-card .ring > span { font-size: 14px; }
@@ -1104,6 +1117,8 @@ button:focus-visible {
 .intelligence-settings { display: grid; gap: 8px; }
 .intelligence-settings > label, .automation-rule-list > label { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 12px 14px; border: 1px solid rgba(112, 145, 197, .18); border-radius: 9px; background: rgba(10, 24, 49, .38); }
 .intelligence-settings label > span, .automation-rule-list label > span { display: grid; gap: 4px; }
+.intelligence-settings > label > span { min-width: 0; flex: 1 1 auto; }
+.intelligence-settings > label > input[type="checkbox"], .intelligence-settings > label > select { flex: 0 0 auto; }
 .intelligence-settings strong, .automation-rule-list strong { color: #e7efff; font-size: 13px; }
 .intelligence-settings small, .automation-rule-list small { max-width: 600px; color: #a9b8d2; font-size: 12px; line-height: 1.45; }
 .intelligence-settings input[type="checkbox"], .automation-rule-list input[type="checkbox"], .notification-category-list input { width: 18px; height: 18px; accent-color: #22b6d6; }
@@ -1403,6 +1418,13 @@ button:focus-visible {
 :root[data-lifeos-theme="light"] .lifeos-app { --panel-bg: rgba(255,255,255,.94); --panel-border: #cbd6e5; --muted: #52627b; }
 :root[data-lifeos-theme="light"] .dashboard-panel, :root[data-lifeos-theme="light"] .personalization-section { color: #18243a; background: #fff; }
 :root[data-lifeos-theme="light"] .panel-heading h2, :root[data-lifeos-theme="light"] .personalization-section h2 { color: #18243a; }
+:root[data-lifeos-theme="light"] .intelligence-settings > label, :root[data-lifeos-theme="light"] .automation-rule-list > label, :root[data-lifeos-theme="light"] .alarm-device-picker, :root[data-lifeos-theme="light"] .alarm-row { border-color: #d5deea; background: #f7f9fc; }
+:root[data-lifeos-theme="light"] .intelligence-settings strong, :root[data-lifeos-theme="light"] .automation-rule-list strong, :root[data-lifeos-theme="light"] .alarm-device-picker strong, :root[data-lifeos-theme="light"] .alarm-row > div strong, :root[data-lifeos-theme="light"] .settings-section-title { color: #18243a; }
+:root[data-lifeos-theme="light"] .intelligence-settings small, :root[data-lifeos-theme="light"] .automation-rule-list small, :root[data-lifeos-theme="light"] .alarm-device-picker small, :root[data-lifeos-theme="light"] .alarm-row > div span, :root[data-lifeos-theme="light"] .settings-history-heading p { color: #52627b; }
+:root[data-lifeos-theme="light"] .alarm-settings-card { border-color: #d5deea; background: linear-gradient(145deg, #f2f6fc, #fff); }
+:root[data-lifeos-theme="light"] .alarm-device-picker input[type="file"] { color: #334155; }
+:root[data-lifeos-theme="light"] .intelligence-settings select, :root[data-lifeos-theme="light"] .alarm-create-form > input { border-color: #cbd6e5; color: #18243a; background: #fff; }
+:root[data-lifeos-theme="light"] .alarm-enabled { color: #334155; }
 :root[data-lifeos-theme="light"] .personalization-center input:not([type=checkbox]):not([type=color]), :root[data-lifeos-theme="light"] .personalization-center select { color: #18243a; background: #f7f9fc; }
 :root[data-lifeos-theme="system"] { color-scheme: dark; }
 @media (prefers-color-scheme: light) {
@@ -1411,6 +1433,13 @@ button:focus-visible {
   :root[data-lifeos-theme="system"] .lifeos-app { --panel-bg: rgba(255,255,255,.94); --panel-border: #cbd6e5; --muted: #52627b; }
   :root[data-lifeos-theme="system"] .dashboard-panel, :root[data-lifeos-theme="system"] .personalization-section { color: #18243a; background: #fff; }
   :root[data-lifeos-theme="system"] .panel-heading h2, :root[data-lifeos-theme="system"] .personalization-section h2 { color: #18243a; }
+  :root[data-lifeos-theme="system"] .intelligence-settings > label, :root[data-lifeos-theme="system"] .automation-rule-list > label, :root[data-lifeos-theme="system"] .alarm-device-picker, :root[data-lifeos-theme="system"] .alarm-row { border-color: #d5deea; background: #f7f9fc; }
+  :root[data-lifeos-theme="system"] .intelligence-settings strong, :root[data-lifeos-theme="system"] .automation-rule-list strong, :root[data-lifeos-theme="system"] .alarm-device-picker strong, :root[data-lifeos-theme="system"] .alarm-row > div strong, :root[data-lifeos-theme="system"] .settings-section-title { color: #18243a; }
+  :root[data-lifeos-theme="system"] .intelligence-settings small, :root[data-lifeos-theme="system"] .automation-rule-list small, :root[data-lifeos-theme="system"] .alarm-device-picker small, :root[data-lifeos-theme="system"] .alarm-row > div span, :root[data-lifeos-theme="system"] .settings-history-heading p { color: #52627b; }
+  :root[data-lifeos-theme="system"] .alarm-settings-card { border-color: #d5deea; background: linear-gradient(145deg, #f2f6fc, #fff); }
+  :root[data-lifeos-theme="system"] .alarm-device-picker input[type="file"] { color: #334155; }
+  :root[data-lifeos-theme="system"] .intelligence-settings select, :root[data-lifeos-theme="system"] .alarm-create-form > input { border-color: #cbd6e5; color: #18243a; background: #fff; }
+  :root[data-lifeos-theme="system"] .alarm-enabled { color: #334155; }
 }
 :root[data-lifeos-background="gradient"] body, :root[data-lifeos-background="gradient"] .lifeos-app { background-image: radial-gradient(ellipse at top right, #173354, #080f20 65%); }
 :root[data-lifeos-background="plain"] body, :root[data-lifeos-background="plain"] .lifeos-app { background-image: none; }
