@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { CSSProperties, ChangeEvent, FormEvent, ReactNode } from 'react';
-import { ArrowDown, ArrowUp, Check, Eye, EyeOff, Plus, RotateCcw, Save, Trash2, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, Check, ChevronDown, Eye, EyeOff, Plus, RotateCcw, Save, Trash2, X } from 'lucide-react';
 import type { DashboardWidgetId, LifeMode, NavItem, PersonalizationSettings, PersonalWorkflow, QuickActionId, WorkflowStep } from '../types';
 import { getKenyaDateKey } from '../kenyaTime';
 import { createDefaultPersonalization } from '../data/emptyState';
@@ -254,7 +254,8 @@ export function PersonalizationCenter({ value, onSave, onExport, onClearOfflineC
 }
 
 function PanelSection({ title, description, children }: { title: string; description: string; children: ReactNode }) {
-  return <section className="personalization-section"><header><div><h2>{title}</h2><p>{description}</p></div></header><div>{children}</div></section>;
+  const [open, setOpen] = useState(title === 'Life modes' || title === 'Dashboard layouts');
+  return <details className="personalization-section" open={open} onToggle={(event) => setOpen(event.currentTarget.open)}><summary><span><strong>{title}</strong><small>{description}</small></span><ChevronDown size={18} aria-hidden="true" /></summary><div className="personalization-section-content">{children}</div></details>;
 }
 
 function WorkflowEditor({ workflow, update, remove, onNavigate }: { workflow: PersonalWorkflow; update: (transform: (workflow: PersonalWorkflow) => PersonalWorkflow) => void; remove: () => void; onNavigate: (destination: NavItem) => void }) {

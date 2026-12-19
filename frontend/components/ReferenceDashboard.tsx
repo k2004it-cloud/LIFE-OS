@@ -595,6 +595,7 @@ function SelectedPage({
 
       {currentTab === 'Settings' && (
         <Panel title="Intelligence, notifications and automations" className="page-wide-panel">
+          <details className="settings-disclosure" open><summary>Notifications, alarms and assistant</summary>
           <div className="intelligence-settings">
             <label><span><strong>AI assistant</strong><small>Allow the assistant to use relevant parts of your workspace when you ask.</small></span><input type="checkbox" checked={intelligence.aiEnabled} onChange={(event) => onUpdateIntelligence({ ...intelligence, aiEnabled: event.target.checked })} /></label>
             <label><span><strong>Browser notifications</strong><small>Shown while LifeOS is open. Background push is not configured.</small></span><input type="checkbox" checked={intelligence.browserNotifications} onChange={async (event) => {
@@ -611,7 +612,8 @@ function SelectedPage({
             </div>
             <label><span><strong>Automation notification timing</strong><small>Choose immediate automation alerts or one daily summary at 8 pm East Africa time.</small></span><select value={intelligence.notificationFrequency} onChange={(event) => onUpdateIntelligence({ ...intelligence, notificationFrequency: event.target.value as IntelligenceSettings['notificationFrequency'] })}><option value="immediate">Immediate</option><option value="daily-digest">Daily digest</option></select></label>
           </div>
-          <h3 className="settings-section-title">Automation rules</h3>
+          </details>
+          <details className="settings-disclosure"><summary>Automation rules</summary>
           <div className="automation-rule-list">
             {[
               ['deadline-reminders', 'Upcoming task deadlines', 'Notify me when an incomplete task is due within 24 hours.'],
@@ -625,6 +627,8 @@ function SelectedPage({
               return <label key={id}><span><strong>{title}</strong><small>{description}</small></span><input type="checkbox" checked={rule?.enabled ?? false} onChange={(event) => onUpdateIntelligence({ ...intelligence, automationRules: intelligence.automationRules.map((item) => item.id === id ? { ...item, enabled: event.target.checked } : item) })} /></label>;
             })}
           </div>
+          </details>
+          <details className="settings-disclosure"><summary>Notification categories and history</summary>
           <h3 className="settings-section-title">Notification categories</h3>
           <div className="notification-category-list">
             {(['tasks', 'calendar', 'habits', 'finance', 'goals', 'briefing'] as const).map((category) => <label key={category}><input type="checkbox" checked={intelligence.notificationCategories[category]} onChange={(event) => onUpdateIntelligence({ ...intelligence, notificationCategories: { ...intelligence.notificationCategories, [category]: event.target.checked } })} />{category[0].toUpperCase() + category.slice(1)}</label>)}
@@ -632,6 +636,7 @@ function SelectedPage({
           <div className="settings-history-heading"><div><h3 className="settings-section-title">Automation history</h3><p>Rules create reminders only; they do not change tasks, finances, or goals.</p></div><button type="button" className="text-action" onClick={() => onUpdateIntelligence({ ...intelligence, automationHistory: [] })}>Clear history</button></div>
           {intelligence.automationHistory.length ? <div className="automation-history-list">{[...intelligence.automationHistory].reverse().slice(0, 8).map((entry) => <div className="automation-history-row" key={entry.id}><span>{entry.ruleId.replaceAll('-', ' ')}</span><strong>Reminder created</strong><time>{new Date(entry.executedAt).toLocaleString()}</time></div>)}</div> : <p className="empty-state">No automation has run yet. Enable a rule to start its checks while LifeOS is open.</p>}
           <div className="settings-history-heading"><p className="settings-retention-note">Activity history keeps up to 500 task completion events in your private workspace.</p><button type="button" className="text-action" onClick={() => onUpdateIntelligence({ ...intelligence, activityEvents: [] })}>Clear activity history</button></div>
+          </details>
         </Panel>
       )}
 

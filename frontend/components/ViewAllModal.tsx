@@ -7,8 +7,19 @@ import { getFinanceSummary, getGoalProgress, getHabitAnalytics, getTaskDueAtOnDa
 
 export type ModalType = 'calendar' | 'tasks' | 'habits' | 'finance' | 'goals' | null;
 
+const starterIdeas: Record<string, { tasks: string[]; habits: string[]; goals: string[] }> = {
+  Student: { tasks: ['Review class notes', 'Finish an assignment', 'Prepare for an exam'], habits: ['Read for 20 minutes', 'Plan tomorrow’s study session', 'Take a screen break'], goals: ['Complete a course', 'Build a weekly study routine'] },
+  Employee: { tasks: ['Review today’s priorities', 'Prepare for a meeting', 'Send a follow-up'], habits: ['Plan the workday', 'Take a movement break', 'Review tomorrow’s priorities'], goals: ['Build a new work skill', 'Improve work-life balance'] },
+  'Self-employed': { tasks: ['Plan client work', 'Send an invoice', 'Review this week’s progress'], habits: ['Plan the day', 'Follow up with a client', 'Review business spending'], goals: ['Grow my client base', 'Build a consistent routine'] },
+  'Business owner': { tasks: ['Review business priorities', 'Follow up with a customer', 'Check weekly finances'], habits: ['Review key numbers', 'Plan tomorrow’s priorities', 'Take a proper break'], goals: ['Grow my business', 'Build an emergency fund'] },
+  'Parent or caregiver': { tasks: ['Plan family appointments', 'Prepare for tomorrow', 'Check in with someone I support'], habits: ['Take a few minutes for myself', 'Plan the week', 'Take a short walk'], goals: ['Create more family time', 'Build a self-care routine'] },
+  'Retired or exploring': { tasks: ['Plan an activity', 'Make an appointment', 'Spend time on a personal project'], habits: ['Read for 20 minutes', 'Take a daily walk', 'Connect with someone'], goals: ['Learn something new', 'Build a healthy routine'] },
+  Other: { tasks: ['Plan my next priority', 'Take care of an important task', 'Review my day'], habits: ['Plan tomorrow', 'Take a short break', 'Write down one thing I did well'], goals: ['Build a routine that works for me', 'Make progress on a personal goal'] },
+};
+
 interface ViewAllModalProps {
   type: ModalType;
+  profileRole?: string;
   onClose: () => void;
   // Data & Handlers
   tasks: Task[];
@@ -38,6 +49,7 @@ interface ViewAllModalProps {
 
 export const ViewAllModal: React.FC<ViewAllModalProps> = ({
   type,
+  profileRole = '',
   onClose,
   tasks,
   onToggleTask,
@@ -137,6 +149,8 @@ export const ViewAllModal: React.FC<ViewAllModalProps> = ({
   const financeSummary = getFinanceSummary(finance);
   const currentMonth = getKenyaDateKey().slice(0, 7);
   const todayKey = getKenyaDateKey();
+  const ideas = starterIdeas[profileRole] ?? starterIdeas.Other;
+  const availableIdeas = (kind: keyof typeof ideas, existing: string[]) => ideas[kind].filter((idea) => !existing.some((item) => item.trim().toLowerCase() === idea.toLowerCase()));
   const visibleTasks = tasks
     .filter((task) => {
       const completed = isTaskCompletedOnDate(task, todayKey);
@@ -524,6 +538,7 @@ export const ViewAllModal: React.FC<ViewAllModalProps> = ({
           {type === 'tasks' && (
             <div>
               {/* Add Task Form */}
+              <div className="starter-ideas" aria-label={`${profileRole || 'Personal'} task suggestions`}><span>Quick starts</span>{availableIdeas('tasks', tasks.map((task) => task.title)).map((idea) => <button type="button" key={idea} onClick={() => setNewTaskTitle(idea)}>{idea}</button>)}</div>
               <form onSubmit={handleCreateTask} className="flex flex-wrap gap-2 mb-6">
                 <input
                   type="text"
@@ -1001,6 +1016,7 @@ export const ViewAllModal: React.FC<ViewAllModalProps> = ({
               <p className="text-xs text-slate-500">
                 Track consistency, adjust daily completion, and build long-term momentum.
               </p>
+              <div className="starter-ideas" aria-label={`${profileRole || 'Personal'} habit suggestions`}><span>Quick starts</span>{availableIdeas('habits', habits.map((habit) => habit.name)).map((idea) => <button type="button" key={idea} onClick={() => setNewHabitName(idea)}>{idea}</button>)}</div>
               <form
                 className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_auto_auto_auto] gap-2"
                 onSubmit={(event) => {
@@ -1249,6 +1265,8 @@ export const ViewAllModal: React.FC<ViewAllModalProps> = ({
           {type === 'goals' && (
             <div className="space-y-3">
               {onAddGoal && (
+                <>
+                <div className="starter-ideas" aria-label={`${profileRole || 'Personal'} goal suggestions`}><span>Quick starts</span>{availableIdeas('goals', goals?.map((goal) => goal.title) ?? []).map((idea) => <button type="button" key={idea} onClick={() => setNewGoalTitle(idea)}>{idea}</button>)}</div>
                 <form onSubmit={handleCreateGoal} className="grid grid-cols-1 gap-2 rounded-2xl border border-slate-100 bg-slate-50 p-4 sm:grid-cols-2">
                   <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700 sm:col-span-2">Create a goal</h4>
                   <input required value={newGoalTitle} onChange={(event) => setNewGoalTitle(event.target.value)} placeholder="Goal title" aria-label="Goal title" className="rounded-lg border border-slate-200 px-3 py-2 text-xs" />
@@ -1261,6 +1279,7 @@ export const ViewAllModal: React.FC<ViewAllModalProps> = ({
                   <button type="submit" className="rounded-xl bg-indigo-600 px-3 py-2 text-xs font-bold text-white">Create goal</button>
                   {goalFormError && <p role="alert" className="text-xs font-semibold text-rose-600 sm:col-span-2">{goalFormError}</p>}
                 </form>
+                </>
               )}
               {goals?.map((goal) => (
                 <div

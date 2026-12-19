@@ -66,7 +66,8 @@ function playUrgentRingtone(audioContext: AudioContext, style: 'lifeos' | 'gentl
     oscillator.frequency.setValueAtTime(frequency, toneStart);
     gain.gain.setValueAtTime(0.0001, toneStart);
     const duration = style === 'gentle' ? 0.34 : style === 'digital' ? 0.12 : 0.2;
-    gain.gain.exponentialRampToValueAtTime(style === 'gentle' ? 0.1 : 0.16, toneStart + 0.02);
+    // Use a healthy app-level signal while leaving final loudness to OS/device volume.
+    gain.gain.exponentialRampToValueAtTime(style === 'gentle' ? 0.38 : 0.62, toneStart + 0.02);
     gain.gain.exponentialRampToValueAtTime(0.0001, toneStart + duration);
     oscillator.connect(gain);
     gain.connect(audioContext.destination);
@@ -1279,6 +1280,7 @@ export default function App() {
 
       <ViewAllModal
         type={viewAllModalType}
+        profileRole={profile.role}
         onClose={() => setViewAllModalType(null)}
         tasks={tasks}
         onToggleTask={handleToggleTask}

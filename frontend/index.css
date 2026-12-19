@@ -1390,9 +1390,21 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .widget-size-wide { grid-column: span 12 !important; }
 .personalization-center { display: grid; gap: 16px; }
 .personalization-section { min-width: 0; padding: 16px; border: 1px solid var(--panel-border); border-radius: 12px; background: var(--panel-bg); }
-.personalization-section > header { margin-bottom: 14px; }
-.personalization-section > header h2 { margin: 0 0 5px; font: 600 18px 'Outfit', sans-serif; }
-.personalization-section > header p, .privacy-note { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.55; }
+.personalization-section > summary { display: flex; align-items: center; justify-content: space-between; gap: 16px; cursor: pointer; list-style: none; }
+.personalization-section > summary::-webkit-details-marker { display: none; }
+.personalization-section > summary strong { display: block; margin-bottom: 5px; font: 600 18px 'Outfit', sans-serif; }
+.personalization-section > summary small, .privacy-note { display: block; margin: 0; color: var(--muted); font-size: 13px; line-height: 1.55; }
+.personalization-section > summary > svg { flex: 0 0 auto; transition: transform .18s ease; }
+.personalization-section[open] > summary > svg { transform: rotate(180deg); }
+.personalization-section-content { margin-top: 14px; }
+.settings-disclosure { margin: 12px 0; padding: 12px 14px; border: 1px solid var(--panel-border); border-radius: 10px; background: var(--panel-bg); }
+.settings-disclosure > summary { cursor: pointer; font-weight: 700; color: inherit; }
+.settings-disclosure[open] > summary { margin-bottom: 12px; }
+.starter-ideas { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; margin: 0 0 12px; }
+.starter-ideas > span { color: #64748b; font-size: 12px; font-weight: 700; }
+.starter-ideas button { padding: 6px 10px; border: 1px solid #cbd5e1; border-radius: 999px; color: #334155; background: #f8fafc; font-size: 12px; cursor: pointer; }
+.starter-ideas button:hover { border-color: #3b82f6; color: #1d4ed8; }
+:root[data-lifeos-theme="dark"] .starter-ideas button { border-color: #40506b; color: #dbeafe; background: #111d33; }
 .mode-selector, .preference-check-grid, .theme-controls-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 10px; margin: 12px 0; }
 .mode-selector button, .add-preference-chip, .personalization-section button { min-height: 36px; }
 .mode-selector button.selected { border-color: var(--lifeos-accent, #14c9ff); color: var(--lifeos-accent, #14c9ff); }
@@ -1416,7 +1428,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .adaptive-suggestion p { flex: 1 1 260px; margin: 0; font-size: 13px; }
 .privacy-actions button, .add-preference-chip { padding: 8px 10px; border: 1px solid var(--panel-border); border-radius: 8px; color: inherit; background: transparent; }
 .delete-account-button { border-color: #e25568 !important; color: #ff9ba8 !important; }
-.personalization-savebar { position: sticky; bottom: 8px; z-index: 3; justify-content: flex-end; padding: 10px; border: 1px solid var(--panel-border); border-radius: 10px; background: #071126; box-shadow: 0 8px 24px #0008; }
+.personalization-savebar { position: static; justify-content: flex-end; padding: 10px; border: 1px solid var(--panel-border); border-radius: 10px; background: #071126; }
 .personalization-savebar span { flex: 1; color: var(--muted); font-size: 12px; }
 .personalization-savebar button { display: flex; align-items: center; gap: 6px; padding: 8px 10px; border: 1px solid var(--panel-border); border-radius: 7px; color: inherit; background: transparent; }
 .workflow-card { display: grid; gap: 10px; padding: 12px; border: 1px solid var(--panel-border); border-radius: 10px; }
@@ -1440,7 +1452,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 :root[data-lifeos-theme="light"] body, :root[data-lifeos-theme="light"] .lifeos-app { color: #18243a; background-color: #eef3fa; background-image: none; }
 :root[data-lifeos-theme="light"] .lifeos-app { --panel-bg: rgba(255,255,255,.94); --panel-border: #cbd6e5; --muted: #52627b; }
 :root[data-lifeos-theme="light"] .dashboard-panel, :root[data-lifeos-theme="light"] .personalization-section { color: #18243a; background: #fff; }
-:root[data-lifeos-theme="light"] .panel-heading h2, :root[data-lifeos-theme="light"] .personalization-section h2 { color: #18243a; }
+:root[data-lifeos-theme="light"] .panel-heading h2, :root[data-lifeos-theme="light"] .personalization-section > summary strong { color: #18243a; }
 :root[data-lifeos-theme="light"] .intelligence-settings > label, :root[data-lifeos-theme="light"] .automation-rule-list > label, :root[data-lifeos-theme="light"] .alarm-device-picker, :root[data-lifeos-theme="light"] .alarm-row { border-color: #d5deea; background: #f7f9fc; }
 :root[data-lifeos-theme="light"] .intelligence-settings strong, :root[data-lifeos-theme="light"] .automation-rule-list strong, :root[data-lifeos-theme="light"] .alarm-device-picker strong, :root[data-lifeos-theme="light"] .alarm-row > div strong, :root[data-lifeos-theme="light"] .settings-section-title { color: #18243a; }
 :root[data-lifeos-theme="light"] .intelligence-settings small, :root[data-lifeos-theme="light"] .automation-rule-list small, :root[data-lifeos-theme="light"] .alarm-device-picker small, :root[data-lifeos-theme="light"] .alarm-row > div span, :root[data-lifeos-theme="light"] .settings-history-heading p { color: #52627b; }
@@ -1455,13 +1467,14 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 :root[data-lifeos-theme="light"] .page-appearance p { color: #52627b; }
 :root[data-lifeos-theme="light"] .page-appearance .profile-save-feedback { border-color: #a7f3d0; color: #065f46; background: #ecfdf5; }
 :root[data-lifeos-theme="light"] .personalization-center input:not([type=checkbox]):not([type=color]), :root[data-lifeos-theme="light"] .personalization-center select { color: #18243a; background: #f7f9fc; }
+:root[data-lifeos-theme="light"] .settings-disclosure { background: #fff; }
 :root[data-lifeos-theme="system"] { color-scheme: dark; }
 @media (prefers-color-scheme: light) {
   :root[data-lifeos-theme="system"] { color-scheme: light; color: #18243a; background: #eef3fa; }
   :root[data-lifeos-theme="system"] body, :root[data-lifeos-theme="system"] .lifeos-app { color: #18243a; background-color: #eef3fa; background-image: none; }
   :root[data-lifeos-theme="system"] .lifeos-app { --panel-bg: rgba(255,255,255,.94); --panel-border: #cbd6e5; --muted: #52627b; }
   :root[data-lifeos-theme="system"] .dashboard-panel, :root[data-lifeos-theme="system"] .personalization-section { color: #18243a; background: #fff; }
-  :root[data-lifeos-theme="system"] .panel-heading h2, :root[data-lifeos-theme="system"] .personalization-section h2 { color: #18243a; }
+  :root[data-lifeos-theme="system"] .panel-heading h2, :root[data-lifeos-theme="system"] .personalization-section > summary strong { color: #18243a; }
   :root[data-lifeos-theme="system"] .intelligence-settings > label, :root[data-lifeos-theme="system"] .automation-rule-list > label, :root[data-lifeos-theme="system"] .alarm-device-picker, :root[data-lifeos-theme="system"] .alarm-row { border-color: #d5deea; background: #f7f9fc; }
   :root[data-lifeos-theme="system"] .intelligence-settings strong, :root[data-lifeos-theme="system"] .automation-rule-list strong, :root[data-lifeos-theme="system"] .alarm-device-picker strong, :root[data-lifeos-theme="system"] .alarm-row > div strong, :root[data-lifeos-theme="system"] .settings-section-title { color: #18243a; }
   :root[data-lifeos-theme="system"] .intelligence-settings small, :root[data-lifeos-theme="system"] .automation-rule-list small, :root[data-lifeos-theme="system"] .alarm-device-picker small, :root[data-lifeos-theme="system"] .alarm-row > div span, :root[data-lifeos-theme="system"] .settings-history-heading p { color: #52627b; }
