@@ -962,6 +962,9 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .page-settings .settings-menu button { gap: 9px; padding: 9px 10px; font-size: 10px; }
 .page-settings .settings-menu svg { width: 14px; height: 14px; }
 .page-appearance { max-width: 530px; display: grid; align-content: start; gap: 12px; }
+.page-appearance .profile-save-button { width: fit-content; min-width: 190px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 10px 16px; font-size: 14px; transition: background-color 140ms ease, opacity 140ms ease; }
+.page-appearance .profile-save-button:disabled { cursor: default; opacity: .72; }
+.page-appearance .profile-save-feedback { margin: 0; padding: 10px 12px; border: 1px solid rgba(52, 211, 153, .28); border-radius: 9px; color: #a7f3d0; background: rgba(6, 78, 59, .24); font-size: 12px; line-height: 1.5; }
 .page-appearance h3 { margin: 0; color: #e4ecfc; font: 600 16px 'Outfit', sans-serif; }
 .page-appearance p { margin: -7px 0 0; color: #9baac5; font-size: 10px; }
 .page-appearance .theme-swatches span { height: 62px; font-size: 10px; }
@@ -1445,6 +1448,12 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 :root[data-lifeos-theme="light"] .alarm-device-picker input[type="file"] { color: #334155; }
 :root[data-lifeos-theme="light"] .intelligence-settings select, :root[data-lifeos-theme="light"] .alarm-create-form > input { border-color: #cbd6e5; color: #18243a; background: #fff; }
 :root[data-lifeos-theme="light"] .alarm-enabled { color: #334155; }
+:root[data-lifeos-theme="light"] .page-appearance label, :root[data-lifeos-theme="light"] .page-appearance > span { color: #334155 !important; }
+:root[data-lifeos-theme="light"] .page-appearance input:not([type="checkbox"]), :root[data-lifeos-theme="light"] .page-appearance select, :root[data-lifeos-theme="light"] .page-appearance textarea { border-color: #cbd6e5; color: #18243a; background: #fff; }
+:root[data-lifeos-theme="light"] .page-appearance select option { color: #18243a; background: #fff; }
+:root[data-lifeos-theme="light"] .page-appearance h3 { color: #18243a; }
+:root[data-lifeos-theme="light"] .page-appearance p { color: #52627b; }
+:root[data-lifeos-theme="light"] .page-appearance .profile-save-feedback { border-color: #a7f3d0; color: #065f46; background: #ecfdf5; }
 :root[data-lifeos-theme="light"] .personalization-center input:not([type=checkbox]):not([type=color]), :root[data-lifeos-theme="light"] .personalization-center select { color: #18243a; background: #f7f9fc; }
 :root[data-lifeos-theme="system"] { color-scheme: dark; }
 @media (prefers-color-scheme: light) {
@@ -1460,6 +1469,12 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   :root[data-lifeos-theme="system"] .alarm-device-picker input[type="file"] { color: #334155; }
   :root[data-lifeos-theme="system"] .intelligence-settings select, :root[data-lifeos-theme="system"] .alarm-create-form > input { border-color: #cbd6e5; color: #18243a; background: #fff; }
   :root[data-lifeos-theme="system"] .alarm-enabled { color: #334155; }
+  :root[data-lifeos-theme="system"] .page-appearance label, :root[data-lifeos-theme="system"] .page-appearance > span { color: #334155 !important; }
+  :root[data-lifeos-theme="system"] .page-appearance input:not([type="checkbox"]), :root[data-lifeos-theme="system"] .page-appearance select, :root[data-lifeos-theme="system"] .page-appearance textarea { border-color: #cbd6e5; color: #18243a; background: #fff; }
+  :root[data-lifeos-theme="system"] .page-appearance select option { color: #18243a; background: #fff; }
+  :root[data-lifeos-theme="system"] .page-appearance h3 { color: #18243a; }
+  :root[data-lifeos-theme="system"] .page-appearance p { color: #52627b; }
+  :root[data-lifeos-theme="system"] .page-appearance .profile-save-feedback { border-color: #a7f3d0; color: #065f46; background: #ecfdf5; }
 }
 :root[data-lifeos-background="gradient"] body, :root[data-lifeos-background="gradient"] .lifeos-app { background-image: radial-gradient(ellipse at top right, #173354, #080f20 65%); }
 :root[data-lifeos-background="plain"] body, :root[data-lifeos-background="plain"] .lifeos-app { background-image: none; }

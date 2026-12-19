@@ -349,6 +349,14 @@ function SelectedPage({
   const [alarmLabel, setAlarmLabel] = useState('Alarm');
   const [alarmTime, setAlarmTime] = useState('07:00');
   const [alarmDays, setAlarmDays] = useState<number[]>([1, 2, 3, 4, 5]);
+  const [profileDraft, setProfileDraft] = useState<LifeProfile>(profile);
+  const [profileSaveMessage, setProfileSaveMessage] = useState('');
+  const profileIsDirty = JSON.stringify(profileDraft) !== JSON.stringify(profile);
+  useEffect(() => setProfileDraft(profile), [profile]);
+  const updateProfileDraft = (update: Partial<LifeProfile>) => {
+    setProfileDraft((previous) => ({ ...previous, ...update }));
+    setProfileSaveMessage('');
+  };
   const calendarDate = getDateFromKey(calendarDateKey);
   const { year, month } = getKenyaTimeParts(calendarDate);
   const monthName = new Intl.DateTimeFormat('en-KE', { timeZone: personalization.general.timeZone, month: 'long' }).format(calendarDate);
@@ -529,59 +537,57 @@ function SelectedPage({
               className="page-appearance"
               onSubmit={(event) => {
                 event.preventDefault();
-                const form = new FormData(event.currentTarget);
+                if (!profileIsDirty) {
+                  setProfileSaveMessage('There are no profile changes to save.');
+                  return;
+                }
                 onUpdateProfile({
-                  ...profile,
-                  primaryGoal: String(form.get('primaryGoal') ?? ''),
-                  biggestChallenge: String(form.get('biggestChallenge') ?? ''),
-                  role: String(form.get('role') ?? ''),
-                  ageRange: String(form.get('ageRange') ?? ''),
-                  dailyRhythm: String(form.get('dailyRhythm') ?? ''),
-                  preferredCheckIn: String(form.get('preferredCheckIn') ?? ''),
+                  ...profileDraft,
                   onboardingComplete: true,
-                  supportAreas: form.getAll('supportAreas').map(String),
                 });
+                setProfileSaveMessage('Profile updated. LifeOS saves workspace changes and syncs them when online.');
               }}
             >
               <h3>Personal profile</h3>
               <p>Update the answers LifeOS uses to personalise your recommendations.</p>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <label className="text-xs font-bold text-slate-200">Age range
-                  <select name="ageRange" defaultValue={profile.ageRange} className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2">
+                  <select name="ageRange" value={profileDraft.ageRange} onChange={(event) => updateProfileDraft({ ageRange: event.target.value })} className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2">
                     <option value="">Prefer not to say</option><option>Under 18</option><option>18-24</option><option>25-34</option><option>35-44</option><option>45-54</option><option>55+</option>
                   </select>
                 </label>
                 <label className="text-xs font-bold text-slate-200">Your role
-                  <select name="role" defaultValue={profile.role} className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2">
+                  <select name="role" value={profileDraft.role} onChange={(event) => updateProfileDraft({ role: event.target.value })} className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2">
                     <option value="">Choose one</option><option>Student</option><option>Employee</option><option>Self-employed</option><option>Business owner</option><option>Parent or caregiver</option><option>Retired or exploring</option><option>Other</option>
                   </select>
                 </label>
               </div>
               <label className="mt-3 block text-xs font-bold text-slate-200">Main goal
-                <input name="primaryGoal" defaultValue={profile.primaryGoal} className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2" />
+                <input name="primaryGoal" value={profileDraft.primaryGoal} onChange={(event) => updateProfileDraft({ primaryGoal: event.target.value })} className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2" />
               </label>
               <label className="mt-3 block text-xs font-bold text-slate-200">Biggest challenge
-                <textarea name="biggestChallenge" defaultValue={profile.biggestChallenge} rows={2} className="mt-1 w-full resize-none rounded-lg border border-slate-200 px-3 py-2" />
+                <textarea name="biggestChallenge" value={profileDraft.biggestChallenge} onChange={(event) => updateProfileDraft({ biggestChallenge: event.target.value })} rows={2} className="mt-1 w-full resize-none rounded-lg border border-slate-200 px-3 py-2" />
               </label>
               <div className="mt-3">
                 <span className="text-xs font-bold text-slate-200">Support areas</span>
                 <div className="mt-2 flex flex-wrap gap-2">
                   {['Time management', 'Focus', 'Wellbeing', 'Money', 'Study', 'Career', 'Relationships'].map((area) => (
                     <label key={area} className="rounded-full border border-slate-200 px-3 py-1.5 text-xs">
-                      <input type="checkbox" name="supportAreas" value={area} defaultChecked={profile.supportAreas.includes(area)} className="mr-1.5" />{area}
+                      <input type="checkbox" name="supportAreas" value={area} checked={profileDraft.supportAreas.includes(area)} onChange={(event) => updateProfileDraft({ supportAreas: event.target.checked ? [...new Set([...profileDraft.supportAreas, area])] : profileDraft.supportAreas.filter((item) => item !== area) })} className="mr-1.5" />{area}
                     </label>
                   ))}
                 </div>
               </div>
               <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <label className="text-xs font-bold text-slate-200">Typical day
-                  <select name="dailyRhythm" defaultValue={profile.dailyRhythm} className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2"><option value="">Choose one</option><option>Mostly mornings</option><option>Mostly afternoons</option><option>Mostly evenings</option><option>Varies each day</option></select>
+                  <select name="dailyRhythm" value={profileDraft.dailyRhythm} onChange={(event) => updateProfileDraft({ dailyRhythm: event.target.value })} className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2"><option value="">Choose one</option><option>Mostly mornings</option><option>Mostly afternoons</option><option>Mostly evenings</option><option>Varies each day</option></select>
                 </label>
                 <label className="text-xs font-bold text-slate-200">Check-in
-                  <select name="preferredCheckIn" defaultValue={profile.preferredCheckIn} className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2"><option value="">Choose one</option><option>Daily</option><option>Every few days</option><option>Weekly</option></select>
+                  <select name="preferredCheckIn" value={profileDraft.preferredCheckIn} onChange={(event) => updateProfileDraft({ preferredCheckIn: event.target.value })} className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2"><option value="">Choose one</option><option>Daily</option><option>Every few days</option><option>Weekly</option></select>
                 </label>
               </div>
-              <button type="submit" className="mt-4 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white">Save profile</button>
+              {profileSaveMessage && <p className="profile-save-feedback" role="status">{profileSaveMessage}</p>}
+              <button type="submit" disabled={!profileIsDirty} className="profile-save-button mt-4 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white"><Check size={16} />{profileIsDirty ? 'Save profile' : 'Profile saved'}</button>
             </form>
           </div>
         </Panel>
