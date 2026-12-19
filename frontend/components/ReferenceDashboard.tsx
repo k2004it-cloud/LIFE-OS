@@ -67,6 +67,7 @@ interface ReferenceDashboardProps {
   onUpdateProfile: (profile: LifeProfile) => void;
   intelligence: IntelligenceSettings;
   onUpdateIntelligence: (settings: IntelligenceSettings) => void;
+  onPreviewAlarmSound: () => void;
   personalization: PersonalizationSettings;
   onUpdatePersonalization: (settings: PersonalizationSettings) => void;
   onExportWorkspace: () => void;
@@ -319,6 +320,7 @@ function SelectedPage({
   onUpdateProfile,
   intelligence,
   onUpdateIntelligence,
+  onPreviewAlarmSound,
   personalization,
   onUpdatePersonalization,
   onExportWorkspace,
@@ -338,6 +340,9 @@ function SelectedPage({
   onSelectCalendarView: (view: CalendarView) => void;
   onSelectCalendarDate: (dateKey: string) => void;
 }) {
+  const [alarmLabel, setAlarmLabel] = useState('Alarm');
+  const [alarmTime, setAlarmTime] = useState('07:00');
+  const [alarmDays, setAlarmDays] = useState<number[]>([1, 2, 3, 4, 5]);
   const calendarDate = getDateFromKey(calendarDateKey);
   const { year, month } = getKenyaTimeParts(calendarDate);
   const monthName = new Intl.DateTimeFormat('en-KE', { timeZone: personalization.general.timeZone, month: 'long' }).format(calendarDate);
@@ -585,6 +590,12 @@ function SelectedPage({
               const granted = !event.target.checked || !('Notification' in window) || Notification.permission === 'granted';
               onUpdateIntelligence({ ...intelligence, browserNotifications: event.target.checked && granted });
             }} /></label>
+            <label><span><strong>In-app pop-ups</strong><small>Show reminder cards while LifeOS is open.</small></span><input type="checkbox" checked={intelligence.popupNotifications} onChange={(event) => onUpdateIntelligence({ ...intelligence, popupNotifications: event.target.checked })} /></label>
+            <label><span><strong>Alarm sound</strong><small>LifeOS chime plays after you interact with the app. Browser alerts use your device's configured sound.</small></span><select value={intelligence.alarmSound} onChange={(event) => onUpdateIntelligence({ ...intelligence, alarmSound: event.target.value as IntelligenceSettings['alarmSound'] })}><option value="lifeos">LifeOS chime</option><option value="silent">Silent</option></select></label>
+            <div className="alarm-settings-card"><div className="settings-history-heading"><div><h3 className="settings-section-title">Alarms</h3><p>Schedules run while LifeOS is open, using East Africa time.</p></div><button type="button" className="text-action" onClick={onPreviewAlarmSound}>Preview sound</button></div>
+              <form className="alarm-create-form" onSubmit={(event) => { event.preventDefault(); if (!alarmDays.length) return; onPreviewAlarmSound(); onUpdateIntelligence({ ...intelligence, alarms: [...intelligence.alarms, { id: 'alarm-' + Date.now(), label: alarmLabel.trim() || 'Alarm', time: alarmTime, weekdays: alarmDays, enabled: true }] }); }}><input aria-label="Alarm name" value={alarmLabel} onChange={(event) => setAlarmLabel(event.target.value)} maxLength={48} /><input aria-label="Alarm time" type="time" value={alarmTime} onChange={(event) => setAlarmTime(event.target.value)} /><button className="panel-action" type="submit" disabled={!alarmDays.length}><Plus size={14} /> Add alarm</button><div className="alarm-weekdays">{['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((day, index) => <label key={day}><input type="checkbox" checked={alarmDays.includes(index)} onChange={(event) => setAlarmDays((days) => event.target.checked ? [...days, index].sort() : days.filter((item) => item !== index))} />{day}</label>)}</div></form>
+              {intelligence.alarms.length ? <div className="alarm-list">{intelligence.alarms.map((alarm) => <div className="alarm-row" key={alarm.id}><div><strong>{alarm.time}</strong><span>{alarm.label} ? {alarm.weekdays.map((day) => ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][day]).join(', ') || 'No repeat days'}</span></div><label className="alarm-enabled"><input type="checkbox" checked={alarm.enabled} onChange={(event) => onUpdateIntelligence({ ...intelligence, alarms: intelligence.alarms.map((item) => item.id === alarm.id ? { ...item, enabled: event.target.checked } : item) })} />Enabled</label><button type="button" className="text-action" onClick={() => onUpdateIntelligence({ ...intelligence, alarms: intelligence.alarms.filter((item) => item.id !== alarm.id) })}>Delete</button></div>)}</div> : <p className="empty-state">No alarms set. Add one above.</p>}
+            </div>
             <label><span><strong>Automation notification timing</strong><small>Choose immediate automation alerts or one daily summary at 8 pm East Africa time.</small></span><select value={intelligence.notificationFrequency} onChange={(event) => onUpdateIntelligence({ ...intelligence, notificationFrequency: event.target.value as IntelligenceSettings['notificationFrequency'] })}><option value="immediate">Immediate</option><option value="daily-digest">Daily digest</option></select></label>
           </div>
           <h3 className="settings-section-title">Automation rules</h3>
@@ -676,6 +687,7 @@ export function ReferenceDashboard({
   onUpdateProfile,
   intelligence,
   onUpdateIntelligence,
+  onPreviewAlarmSound,
   personalization,
   onUpdatePersonalization,
   onExportWorkspace,
@@ -1110,6 +1122,7 @@ export function ReferenceDashboard({
               onUpdateProfile={onUpdateProfile}
               intelligence={intelligence}
               onUpdateIntelligence={onUpdateIntelligence}
+              onPreviewAlarmSound={onPreviewAlarmSound}
               personalization={personalization}
               onUpdatePersonalization={onUpdatePersonalization}
               onExportWorkspace={onExportWorkspace}

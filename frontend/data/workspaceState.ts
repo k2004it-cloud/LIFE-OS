@@ -11,6 +11,7 @@ import type {
   GoalMilestone,
   Habit,
   HabitRecord,
+  InAppAlarm,
   IntelligenceSettings,
   LifeNotification,
   LifeProfile,
@@ -442,6 +443,20 @@ function normalizeIntelligence(value: unknown): IntelligenceSettings {
   return {
     aiEnabled: source.aiEnabled === undefined ? defaults.aiEnabled : typeof source.aiEnabled === 'boolean' ? source.aiEnabled : (() => { throw new Error('Saved LifeOS data is invalid: intelligence.aiEnabled must be boolean.'); })(),
     browserNotifications: source.browserNotifications === undefined ? defaults.browserNotifications : typeof source.browserNotifications === 'boolean' ? source.browserNotifications : (() => { throw new Error('Saved LifeOS data is invalid: intelligence.browserNotifications must be boolean.'); })(),
+    popupNotifications: source.popupNotifications === undefined ? defaults.popupNotifications : typeof source.popupNotifications === 'boolean' ? source.popupNotifications : (() => { throw new Error('Saved LifeOS data is invalid: intelligence.popupNotifications must be boolean.'); })(),
+    alarmSound: source.alarmSound === undefined ? defaults.alarmSound : source.alarmSound === 'lifeos' || source.alarmSound === 'silent' ? source.alarmSound : (() => { throw new Error('Saved LifeOS data is invalid: intelligence.alarmSound is unsupported.'); })(),
+    alarms: optionalArray(source, 'alarms', 'intelligence', (value, index): InAppAlarm => {
+      const path = `intelligence.alarms[${index}]`;
+      const alarm = record(value, path);
+      const time = requiredString(alarm, 'time', path);
+      const weekdays = alarm.weekdays;
+      if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time) || !Array.isArray(weekdays) || weekdays.some((day) => !Number.isInteger(day) || day < 0 || day > 6)) throw new Error(`Saved LifeOS data is invalid: ${path} has an invalid schedule.`);
+      const lastTriggeredDate = optionalString(alarm, 'lastTriggeredDate', path);
+      const snoozedUntil = optionalString(alarm, 'snoozedUntil', path);
+      if (snoozedUntil && !Number.isFinite(Date.parse(snoozedUntil))) throw new Error(`Saved LifeOS data is invalid: ${path}.snoozedUntil must be a timestamp.`);
+      if (typeof alarm.enabled !== 'boolean') throw new Error(`Saved LifeOS data is invalid: ${path}.enabled must be boolean.`);
+      return { id: requiredString(alarm, 'id', path), label: requiredString(alarm, 'label', path), time, weekdays: [...new Set(weekdays as number[])], enabled: alarm.enabled, ...(lastTriggeredDate ? { lastTriggeredDate } : {}), ...(snoozedUntil ? { snoozedUntil } : {}) };
+    }),
     notificationFrequency: source.notificationFrequency === undefined ? defaults.notificationFrequency : source.notificationFrequency === 'immediate' || source.notificationFrequency === 'daily-digest' ? source.notificationFrequency : (() => { throw new Error('Saved LifeOS data is invalid: intelligence.notificationFrequency is unsupported.'); })(),
     notificationCategories: Object.fromEntries(notificationCategories.map((category) => {
       const enabled = categorySource[category];

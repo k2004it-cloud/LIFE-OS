@@ -18,6 +18,12 @@
 - IndexedDB storage is browser-profile scoped and is not separately encrypted. The Settings privacy section explains this and offers a control to clear this device's cached workspace. Account deletion also clears its local cache.
 - A cached account session is needed to open the offline workspace. Signing in for the first time, AI requests, account management, and server-backed notifications require a connection.
 
+### Notification pop-ups and alarms
+
+- Settings include in-app pop-ups, a LifeOS chime or silent mode, and saved weekly alarm schedules with enable/disable and delete controls. Alarms use East Africa time, repeat their chime while displayed, and offer snooze for five minutes or stop.
+- The LifeOS chime is synthesized in the browser and requires browser audio permission/user engagement. Browser notification sounds are controlled by the operating system/browser; LifeOS cannot select an arbitrary system ringtone.
+- Scheduled alarms and reminder pop-ups run only while LifeOS is open. They do not wake a closed browser, and Web Push/background scheduling is not configured.
+
 ### PWA and navigation
 
 - The app shell and static assets are precached, and SPA navigation uses the cached index document. `/api` paths are excluded from navigation fallback.
@@ -53,7 +59,7 @@ No browser automation, Android devices, live Supabase credentials, or production
 ## Not delivered in this repository
 
 - **Expo Android application and signed APK/AAB:** no mobile project or EAS configuration existed. This change does not invent a native app shell and claim feature parity. A native app, Android identifiers, EAS credentials, device testing, and release signing are still required.
-- **Web Push and Android push:** there is no VAPID key, push subscription store, Expo push token service, scheduler, or delivery backend. Browser notifications remain foreground notifications and workflows remind only while the app is open and online.
+- **Web Push and Android push:** there is no VAPID key, push subscription store, Expo push token service, scheduler, or delivery backend. Browser notifications, scheduled alarms, and workflows run only while the app is open; offline alarms can still run in the cached workspace.
 - **Application-level distributed API rate limiting:** Supabase Auth and provider controls remain available, but no shared rate-limit store/service is configured for serverless AI endpoints.
 - **Live production deployment, monitoring integration, and backup verification:** there are no configured deployment credentials or project to operate against.
 

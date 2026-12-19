@@ -84,6 +84,9 @@ export function createDefaultIntelligenceSettings(): IntelligenceSettings {
   return {
     aiEnabled: true,
     browserNotifications: false,
+    popupNotifications: true,
+    alarmSound: 'lifeos',
+    alarms: [],
     notificationFrequency: 'immediate',
     notificationCategories: { tasks: true, calendar: true, habits: true, finance: true, goals: true, briefing: true },
     automationRules: [

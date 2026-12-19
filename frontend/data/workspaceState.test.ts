@@ -13,6 +13,9 @@ test('new workspaces start with empty ledgers and tracking history', () => {
   assert.deepEqual(state.finance.budgets, []);
   assert.deepEqual(state.finance.contributions, []);
   assert.equal(state.intelligence.aiEnabled, true);
+  assert.equal(state.intelligence.popupNotifications, true);
+  assert.equal(state.intelligence.alarmSound, 'lifeos');
+  assert.deepEqual(state.intelligence.alarms, []);
   assert.equal(state.intelligence.automationRules.every((rule) => !rule.enabled), true);
   assert.deepEqual(state.intelligence.activityEvents, []);
   assert.equal(state.personalization.theme.mode, 'dark');
@@ -51,7 +54,15 @@ test('normalizes older account data without losing saved summaries', () => {
     currentSavings: '5000',
   });
   assert.equal(state.intelligence.notificationFrequency, 'immediate');
+  assert.equal(state.intelligence.popupNotifications, true);
+  assert.deepEqual(state.intelligence.alarms, []);
   assert.equal(state.personalization.activeModeId, 'mode-personal');
+});
+
+test('normalizes saved in-app alarm schedules and rejects invalid alarm times', () => {
+  const state = normalizeWorkspaceState({ intelligence: { alarms: [{ id: 'alarm-1', label: 'Wake up', time: '06:45', weekdays: [1, 3, 5, 3], enabled: true }] } });
+  assert.deepEqual(state.intelligence.alarms, [{ id: 'alarm-1', label: 'Wake up', time: '06:45', weekdays: [1, 3, 5], enabled: true }]);
+  assert.throws(() => normalizeWorkspaceState({ intelligence: { alarms: [{ id: 'alarm-1', label: 'Bad alarm', time: '25:90', weekdays: [1], enabled: true }] } }), /invalid schedule/);
 });
 
 test('normalizes workflow schedules and preserves valid daily progress', () => {

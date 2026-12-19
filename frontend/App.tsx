@@ -94,6 +94,8 @@ export default function App() {
   const [viewAllModalType, setViewAllModalType] = useState<ModalType>(null);
   const [activeReminderTask, setActiveReminderTask] = useState<Task | null>(null);
   const [activeEventReminder, setActiveEventReminder] = useState<CalendarEvent | null>(null);
+  const [activeInAppAlarm, setActiveInAppAlarm] = useState<string | null>(null);
+  const [popupNotification, setPopupNotification] = useState<LifeNotification | null>(null);
   const [taskActionMessage, setTaskActionMessage] = useState('');
   const audioContextRef = useRef<AudioContext | null>(null);
   const alertedTaskIdsRef = useRef(new Set<string>());
@@ -411,16 +413,24 @@ export default function App() {
     if (!intelligence.notificationCategories[notification.category] || notificationKeysRef.current.has(notification.sourceKey)) return;
     notificationKeysRef.current.add(notification.sourceKey);
     const createdAt = new Date().toISOString();
+    const createdNotification: LifeNotification = { ...notification, id: `notification-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, createdAt };
+    if (intelligence.popupNotifications && !/^(urgent-task:|event-reminder:|alarm:)/.test(notification.sourceKey)) setPopupNotification(createdNotification);
     setIntelligence((previous) => ({
       ...previous,
       notifications: previous.notifications.some((item) => item.sourceKey === notification.sourceKey)
         ? previous.notifications
-        : [...previous.notifications, { ...notification, id: `notification-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, createdAt }].slice(-200),
+        : [...previous.notifications, createdNotification].slice(-200),
     }));
     if (intelligence.browserNotifications && 'Notification' in window && Notification.permission === 'granted') {
       try { new Notification(notification.title, { body: notification.description, tag: notification.sourceKey }); } catch { /* In-app history remains available. */ }
     }
-  }, [intelligence.browserNotifications, intelligence.notificationCategories]);
+  }, [intelligence.browserNotifications, intelligence.notificationCategories, intelligence.popupNotifications]);
+
+  useEffect(() => {
+    if (!popupNotification) return;
+    const timer = window.setTimeout(() => setPopupNotification(null), 7000);
+    return () => window.clearTimeout(timer);
+  }, [popupNotification]);
 
   const markAllNotificationsRead = () => {
     const readAt = new Date().toISOString();
@@ -459,12 +469,12 @@ export default function App() {
       const recurring = Boolean(taskToRemind.recurrence && taskToRemind.recurrence !== 'none');
       const reminderId = `${taskToRemind.id}:${recurring ? getKenyaDateKey() : 'once'}`;
       alertedTaskIdsRef.current.add(reminderId);
-      setActiveReminderTask(taskToRemind);
+      if (intelligence.popupNotifications) setActiveReminderTask(taskToRemind);
 
       const audioContext = audioContextRef.current;
-      if (audioContext?.state === 'running') {
+      if (intelligence.alarmSound === 'lifeos' && audioContext?.state === 'running') {
         playUrgentRingtone(audioContext);
-      } else if (audioContext?.state === 'suspended') {
+      } else if (intelligence.alarmSound === 'lifeos' && audioContext?.state === 'suspended') {
         void audioContext
           .resume()
           .then(() => playUrgentRingtone(audioContext))
@@ -477,11 +487,11 @@ export default function App() {
     checkUrgentReminders();
     const reminderInterval = window.setInterval(checkUrgentReminders, 1000);
     return () => window.clearInterval(reminderInterval);
-  }, [activeReminderTask, tasks, addNotification]);
+  }, [activeReminderTask, tasks, addNotification, intelligence.popupNotifications, intelligence.alarmSound]);
 
   useEffect(() => {
     const checkEventReminders = () => {
-      if (activeEventReminder) return;
+      if (activeEventReminder && intelligence.popupNotifications) return;
       const now = new Date();
       const today = getKenyaDateKey(now);
       const event = events.find((item) => {
@@ -495,14 +505,73 @@ export default function App() {
       });
       if (!event) return;
       alertedEventOccurrencesRef.current.add(`${event.id}:${today}`);
-      setActiveEventReminder(event);
+      if (intelligence.popupNotifications) setActiveEventReminder(event);
       addNotification({ sourceKey: `event-reminder:${event.id}:${today}`, category: 'calendar', title: 'Upcoming LifeOS event', description: `${event.title} starts at ${event.startTime}.` });
     };
 
     checkEventReminders();
     const interval = window.setInterval(checkEventReminders, 15_000);
     return () => window.clearInterval(interval);
-  }, [activeEventReminder, events, addNotification]);
+  }, [activeEventReminder, events, addNotification, intelligence.popupNotifications]);
+
+  useEffect(() => {
+    if (!isWorkspaceReady) return;
+    const checkAlarms = () => {
+      if (activeInAppAlarm) return;
+      const now = Date.now();
+      const today = getKenyaDateKey(new Date(now));
+      const weekday = new Date(`${today}T12:00:00+03:00`).getDay();
+      const clock = getKenyaClockKey(new Date(now));
+      const alarm = intelligence.alarms.find((item) => item.enabled && (
+        (item.snoozedUntil && Date.parse(item.snoozedUntil) <= now) ||
+        (!item.snoozedUntil && item.weekdays.includes(weekday) && item.time <= clock && item.lastTriggeredDate !== today)
+      ));
+      if (!alarm) return;
+      setActiveInAppAlarm(alarm.id);
+      addNotification({ sourceKey: `alarm:${alarm.id}:${today}:${alarm.snoozedUntil ?? ''}`, category: 'tasks', title: 'LifeOS alarm', description: alarm.label });
+    };
+    checkAlarms();
+    const timer = window.setInterval(checkAlarms, 1000);
+    return () => window.clearInterval(timer);
+  }, [isWorkspaceReady, activeInAppAlarm, intelligence.alarms, intelligence.alarmSound, addNotification]);
+
+  useEffect(() => {
+    if (!activeInAppAlarm || intelligence.alarmSound !== 'lifeos') return;
+    const play = () => {
+      try {
+        const context = audioContextRef.current ?? new AudioContext();
+        audioContextRef.current = context;
+        if (context.state === 'running') playUrgentRingtone(context);
+        else if (context.state === 'suspended') void context.resume().then(() => playUrgentRingtone(context)).catch(() => undefined);
+      } catch { /* Browser audio policies may block sound until the user interacts. */ }
+    };
+    play();
+    const timer = window.setInterval(play, 3500);
+    return () => window.clearInterval(timer);
+  }, [activeInAppAlarm, intelligence.alarmSound]);
+
+  const finishAlarm = (snooze = false) => {
+    const alarm = intelligence.alarms.find((item) => item.id === activeInAppAlarm);
+    if (!alarm) { setActiveInAppAlarm(null); return; }
+    const now = Date.now();
+    setIntelligence((previous) => ({ ...previous, alarms: previous.alarms.map((item) => item.id !== alarm.id ? item : snooze
+      ? { ...item, snoozedUntil: new Date(now + 5 * 60_000).toISOString() }
+      : { ...item, lastTriggeredDate: getKenyaDateKey(new Date(now)), snoozedUntil: undefined }) }));
+    setActiveInAppAlarm(null);
+  };
+
+  const previewAlarmSound = () => {
+    if (intelligence.alarmSound !== 'lifeos') return;
+    try {
+      const AudioContextConstructor = window.AudioContext;
+      if (!audioContextRef.current || audioContextRef.current.state === 'closed') audioContextRef.current = new AudioContextConstructor();
+      const context = audioContextRef.current;
+      if (context.state === 'suspended') void context.resume().then(() => playUrgentRingtone(context)).catch(() => undefined);
+      else playUrgentRingtone(context);
+    } catch (error) {
+      console.error('Unable to preview the LifeOS chime.', error);
+    }
+  };
 
   useEffect(() => {
     if (!authToken || isLoadingState || !isOnline) return;
@@ -879,6 +948,9 @@ export default function App() {
       />
       <InstallPwaButton />
       <PwaLifecycle />
+      {popupNotification && intelligence.popupNotifications && (
+        <div className="lifeos-notification-popup" role="status"><span className="notification-popup-icon" aria-hidden="true">✦</span><span className="notification-popup-copy"><strong>{popupNotification.title}</strong><small>{popupNotification.description}</small></span><button type="button" onClick={() => { setIsNotificationsOpen(true); setPopupNotification(null); }}>View</button><button type="button" className="notification-popup-close" onClick={() => setPopupNotification(null)} aria-label="Dismiss notification">×</button></div>
+      )}
       {persistenceError && (
         <div className="fixed bottom-16 left-1/2 z-[80] -translate-x-1/2 rounded-xl bg-rose-600 px-4 py-2 text-xs font-bold text-white shadow-xl" role="alert">
           {persistenceError}
@@ -904,6 +976,7 @@ export default function App() {
         notificationCount={unreadNotifications}
         intelligence={intelligence}
         onUpdateIntelligence={setIntelligence}
+        onPreviewAlarmSound={previewAlarmSound}
         personalization={personalization}
         onUpdatePersonalization={setPersonalization}
         onExportWorkspace={handleExportWorkspace}
@@ -956,6 +1029,16 @@ export default function App() {
             <span>{activeEventReminder.title} · {activeEventReminder.startTime}</span>
           </div>
           <button className="urgent-reminder-dismiss" onClick={() => setActiveEventReminder(null)}>Dismiss</button>
+        </div>
+      )}
+      {activeInAppAlarm && (
+        <div className="lifeos-alarm-backdrop" role="presentation">
+          <section className="lifeos-alarm-dialog" role="alertdialog" aria-modal="true" aria-labelledby="lifeos-alarm-title">
+            <span className="lifeos-alarm-mark" aria-hidden="true">◷</span>
+            <p>LifeOS alarm</p>
+            <h2 id="lifeos-alarm-title">{intelligence.alarms.find((item) => item.id === activeInAppAlarm)?.label ?? 'Alarm'}</h2>
+            <div><button type="button" className="alarm-snooze-button" onClick={() => finishAlarm(true)}>Snooze 5 min</button><button type="button" className="alarm-stop-button" onClick={() => finishAlarm(false)}>Stop alarm</button></div>
+          </section>
         </div>
       )}
 

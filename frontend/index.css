@@ -604,6 +604,36 @@ button:focus-visible {
 .urgent-reminder-toast button { padding: 7px 9px; border: 1px solid rgba(65, 156, 255, 0.48); border-radius: 6px; color: #fff; background: #0878ed; font-size: 9px; font-weight: 600; cursor: pointer; }
 .urgent-reminder-toast button.urgent-reminder-dismiss { border-color: rgba(151, 169, 200, 0.3); color: #bcc9df; background: transparent; }
 
+.alarm-settings-card { margin-top: 8px; padding: 16px; border: 1px solid rgba(92, 145, 219, .24); border-radius: 14px; background: linear-gradient(140deg, rgba(14, 34, 66, .82), rgba(8, 20, 42, .62)); }
+.lifeos-notification-popup { position: fixed; top: max(18px, env(safe-area-inset-top)); right: 18px; z-index: 110; display: flex; align-items: center; gap: 12px; width: min(430px, calc(100vw - 32px)); padding: 14px; border: 1px solid rgba(91, 161, 245, .38); border-radius: 14px; color: #edf5ff; background: rgba(10, 24, 48, .96); box-shadow: 0 16px 50px rgba(0, 0, 0, .38); backdrop-filter: blur(16px); animation: alarm-arrive .2s ease-out; }
+.notification-popup-icon { display: grid; flex: 0 0 34px; place-items: center; width: 34px; height: 34px; border-radius: 10px; color: #92dcff; background: rgba(28, 133, 225, .2); }
+.notification-popup-copy { display: grid; flex: 1; min-width: 0; gap: 3px; text-align: left; }
+.notification-popup-copy strong { font-size: 12px; }
+.notification-popup-copy small { overflow: hidden; color: #b5c6df; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.lifeos-notification-popup button { border: 0; color: #85c6ff; background: transparent; font-size: 11px; cursor: pointer; }
+.lifeos-notification-popup .notification-popup-close { color: #98a9c2; font-size: 20px; }
+.alarm-create-form { display: grid; grid-template-columns: minmax(150px, 1fr) 145px auto; gap: 10px; align-items: center; margin: 14px 0; }
+.alarm-create-form > input { min-height: 40px; min-width: 0; padding: 8px 11px; border: 1px solid rgba(112, 145, 197, .3); border-radius: 9px; color: #eff6ff; background: rgba(7, 16, 34, .75); }
+.alarm-weekdays { display: flex; grid-column: 1 / -1; flex-wrap: wrap; gap: 8px; }
+.alarm-weekdays label, .alarm-enabled { display: inline-flex; align-items: center; gap: 5px; color: #b9c9e2; font-size: 11px; }
+.alarm-weekdays input, .alarm-enabled input { accent-color: #32b8db; }
+.alarm-list { display: grid; gap: 8px; }
+.alarm-row { display: flex; align-items: center; gap: 14px; padding: 12px; border: 1px solid rgba(112, 145, 197, .17); border-radius: 10px; background: rgba(9, 19, 39, .55); }
+.alarm-row > div { display: grid; flex: 1; gap: 3px; }
+.alarm-row > div strong { color: #fff; font-size: 17px; }
+.alarm-row > div span { color: #a9b8d2; font-size: 11px; }
+.lifeos-alarm-backdrop { position: fixed; inset: 0; z-index: 120; display: grid; place-items: center; padding: 20px; background: rgba(2, 8, 22, .74); backdrop-filter: blur(12px); }
+.lifeos-alarm-dialog { width: min(420px, 100%); padding: 30px; border: 1px solid rgba(94, 166, 255, .44); border-radius: 22px; color: #eff6ff; text-align: center; background: linear-gradient(155deg, #14294e, #08142a 75%); box-shadow: 0 28px 100px rgba(0, 0, 0, .55), 0 0 48px rgba(39, 132, 241, .16); animation: alarm-arrive .28s ease-out; }
+.lifeos-alarm-mark { display: grid; place-items: center; width: 58px; height: 58px; margin: 0 auto 15px; border: 1px solid rgba(78, 173, 255, .42); border-radius: 18px; color: #84d9ff; font-size: 31px; background: rgba(18, 116, 218, .18); }
+.lifeos-alarm-dialog > p { margin: 0 0 6px; color: #8cb4e9; font-size: 11px; font-weight: 700; letter-spacing: .13em; text-transform: uppercase; }
+.lifeos-alarm-dialog h2 { margin: 0 0 25px; font-size: 25px; }
+.lifeos-alarm-dialog > div { display: flex; gap: 10px; }
+.lifeos-alarm-dialog button { flex: 1; min-height: 44px; border: 1px solid rgba(133, 167, 216, .3); border-radius: 10px; color: #d6e5fa; background: rgba(255, 255, 255, .05); cursor: pointer; }
+.lifeos-alarm-dialog button.alarm-stop-button { border-color: #2787ef; color: #fff; background: #1176e7; }
+@keyframes alarm-arrive { from { opacity: 0; transform: translateY(12px) scale(.98); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@media (prefers-reduced-motion: reduce) { .lifeos-alarm-dialog { animation: none; } }
+@media (max-width: 640px) { .alarm-create-form { grid-template-columns: 1fr 1fr; } .alarm-create-form > button { grid-column: 1 / -1; justify-content: center; } .alarm-row { flex-wrap: wrap; } .alarm-row > div { flex-basis: 100%; } .lifeos-notification-popup { top: max(10px, env(safe-area-inset-top)); right: 10px; } }
+
 .calendar-toolbar {
   min-height: 20px;
   display: flex;

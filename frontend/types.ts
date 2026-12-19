@@ -216,9 +216,22 @@ export interface AutomationExecution {
   result: 'notification-created' | 'skipped';
 }
 
+export interface InAppAlarm {
+  id: string;
+  label: string;
+  time: string;
+  weekdays: number[];
+  enabled: boolean;
+  lastTriggeredDate?: string;
+  snoozedUntil?: string;
+}
+
 export interface IntelligenceSettings {
   aiEnabled: boolean;
   browserNotifications: boolean;
+  popupNotifications: boolean;
+  alarmSound: 'lifeos' | 'silent';
+  alarms: InAppAlarm[];
   notificationFrequency: 'immediate' | 'daily-digest';
   notificationCategories: Record<NotificationCategory, boolean>;
   automationRules: AutomationRule[];
