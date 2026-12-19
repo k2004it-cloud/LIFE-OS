@@ -605,6 +605,14 @@ button:focus-visible {
 .urgent-reminder-toast button.urgent-reminder-dismiss { border-color: rgba(151, 169, 200, 0.3); color: #bcc9df; background: transparent; }
 
 .alarm-settings-card { margin-top: 8px; padding: 16px; border: 1px solid rgba(92, 145, 219, .24); border-radius: 14px; background: linear-gradient(140deg, rgba(14, 34, 66, .82), rgba(8, 20, 42, .62)); }
+.alarm-device-picker { margin-top: 8px; padding: 13px 14px; border: 1px solid rgba(112, 145, 197, .18); border-radius: 11px; background: rgba(10, 24, 49, .38); }
+.alarm-device-picker > label { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.alarm-device-picker > label > span { display: grid; gap: 4px; }
+.alarm-device-picker strong { color: #e7efff; font-size: 12px; }
+.alarm-device-picker small { color: #a9b8d2; font-size: 11px; line-height: 1.45; }
+.alarm-device-picker input[type="file"] { max-width: 270px; color: #b9c9e2; font-size: 11px; }
+.alarm-device-selected { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 9px; color: #91d5ff; font-size: 11px; }
+.alarm-device-error { margin: 8px 0 0; color: #ff9eac; font-size: 11px; }
 .lifeos-notification-popup { position: fixed; top: max(18px, env(safe-area-inset-top)); right: 18px; z-index: 110; display: flex; align-items: center; gap: 12px; width: min(430px, calc(100vw - 32px)); padding: 14px; border: 1px solid rgba(91, 161, 245, .38); border-radius: 14px; color: #edf5ff; background: rgba(10, 24, 48, .96); box-shadow: 0 16px 50px rgba(0, 0, 0, .38); backdrop-filter: blur(16px); animation: alarm-arrive .2s ease-out; }
 .notification-popup-icon { display: grid; flex: 0 0 34px; place-items: center; width: 34px; height: 34px; border-radius: 10px; color: #92dcff; background: rgba(28, 133, 225, .2); }
 .notification-popup-copy { display: grid; flex: 1; min-width: 0; gap: 3px; text-align: left; }

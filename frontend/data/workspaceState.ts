@@ -444,7 +444,7 @@ function normalizeIntelligence(value: unknown): IntelligenceSettings {
     aiEnabled: source.aiEnabled === undefined ? defaults.aiEnabled : typeof source.aiEnabled === 'boolean' ? source.aiEnabled : (() => { throw new Error('Saved LifeOS data is invalid: intelligence.aiEnabled must be boolean.'); })(),
     browserNotifications: source.browserNotifications === undefined ? defaults.browserNotifications : typeof source.browserNotifications === 'boolean' ? source.browserNotifications : (() => { throw new Error('Saved LifeOS data is invalid: intelligence.browserNotifications must be boolean.'); })(),
     popupNotifications: source.popupNotifications === undefined ? defaults.popupNotifications : typeof source.popupNotifications === 'boolean' ? source.popupNotifications : (() => { throw new Error('Saved LifeOS data is invalid: intelligence.popupNotifications must be boolean.'); })(),
-    alarmSound: source.alarmSound === undefined ? defaults.alarmSound : source.alarmSound === 'lifeos' || source.alarmSound === 'silent' ? source.alarmSound : (() => { throw new Error('Saved LifeOS data is invalid: intelligence.alarmSound is unsupported.'); })(),
+    alarmSound: source.alarmSound === undefined || source.alarmSound === 'classic' ? defaults.alarmSound : source.alarmSound === 'lifeos' || source.alarmSound === 'gentle' || source.alarmSound === 'digital' || source.alarmSound === 'device' || source.alarmSound === 'silent' ? source.alarmSound : (() => { throw new Error('Saved LifeOS data is invalid: intelligence.alarmSound is unsupported.'); })(),
     alarms: optionalArray(source, 'alarms', 'intelligence', (value, index): InAppAlarm => {
       const path = `intelligence.alarms[${index}]`;
       const alarm = record(value, path);

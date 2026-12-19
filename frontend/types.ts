@@ -230,7 +230,7 @@ export interface IntelligenceSettings {
   aiEnabled: boolean;
   browserNotifications: boolean;
   popupNotifications: boolean;
-  alarmSound: 'lifeos' | 'silent';
+  alarmSound: 'lifeos' | 'gentle' | 'digital' | 'device' | 'silent';
   alarms: InAppAlarm[];
   notificationFrequency: 'immediate' | 'daily-digest';
   notificationCategories: Record<NotificationCategory, boolean>;

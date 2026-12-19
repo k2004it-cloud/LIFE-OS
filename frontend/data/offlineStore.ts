@@ -2,7 +2,8 @@ import type { WorkspaceState } from '../types';
 
 const databaseName = 'lifeos-offline';
 const storeName = 'workspaces';
-const databaseVersion = 1;
+const alarmSoundStoreName = 'alarm-sounds';
+const databaseVersion = 2;
 
 export function isOfflineChangePending(serializedState: string, baseline: string, alreadyPending: boolean): boolean {
   return alreadyPending || serializedState !== baseline;
@@ -22,6 +23,7 @@ function openDatabase(): Promise<IDBDatabase> {
     const request = indexedDB.open(databaseName, databaseVersion);
     request.onupgradeneeded = () => {
       if (!request.result.objectStoreNames.contains(storeName)) request.result.createObjectStore(storeName, { keyPath: 'userId' });
+      if (!request.result.objectStoreNames.contains(alarmSoundStoreName)) request.result.createObjectStore(alarmSoundStoreName, { keyPath: 'userId' });
     };
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error ?? new Error('Unable to open offline storage.'));
@@ -59,11 +61,54 @@ export async function clearOfflineWorkspace(userId: string): Promise<void> {
   const database = await openDatabase();
   try {
     await new Promise<void>((resolve, reject) => {
-      const request = database.transaction(storeName, 'readwrite').objectStore(storeName).delete(userId);
-      request.onsuccess = () => resolve();
-      request.onerror = () => reject(request.error ?? new Error('Unable to clear the offline workspace.'));
+      const transaction = database.transaction([storeName, alarmSoundStoreName], 'readwrite');
+      transaction.objectStore(storeName).delete(userId);
+      transaction.objectStore(alarmSoundStoreName).delete(userId);
+      transaction.oncomplete = () => resolve();
+      transaction.onerror = () => reject(transaction.error ?? new Error('Unable to clear the offline workspace.'));
     });
   } finally {
     database.close();
   }
+}
+
+interface LocalAlarmSound {
+  userId: string;
+  name: string;
+  type: string;
+  blob: Blob;
+}
+
+export async function readLocalAlarmSound(userId: string): Promise<LocalAlarmSound | null> {
+  const database = await openDatabase();
+  try {
+    return await new Promise((resolve, reject) => {
+      const request = database.transaction(alarmSoundStoreName, 'readonly').objectStore(alarmSoundStoreName).get(userId);
+      request.onsuccess = () => resolve((request.result as LocalAlarmSound | undefined) ?? null);
+      request.onerror = () => reject(request.error ?? new Error('Unable to read this device alarm sound.'));
+    });
+  } finally { database.close(); }
+}
+
+export async function writeLocalAlarmSound(sound: LocalAlarmSound): Promise<void> {
+  const database = await openDatabase();
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const transaction = database.transaction(alarmSoundStoreName, 'readwrite');
+      transaction.objectStore(alarmSoundStoreName).put(sound);
+      transaction.oncomplete = () => resolve();
+      transaction.onerror = () => reject(transaction.error ?? new Error('Unable to save the selected alarm sound.'));
+    });
+  } finally { database.close(); }
+}
+
+export async function clearLocalAlarmSound(userId: string): Promise<void> {
+  const database = await openDatabase();
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const request = database.transaction(alarmSoundStoreName, 'readwrite').objectStore(alarmSoundStoreName).delete(userId);
+      request.onsuccess = () => resolve();
+      request.onerror = () => reject(request.error ?? new Error('Unable to remove this device alarm sound.'));
+    });
+  } finally { database.close(); }
 }

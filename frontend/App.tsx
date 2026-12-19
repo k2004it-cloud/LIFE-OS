@@ -11,7 +11,7 @@ import { InstallPwaButton } from './components/InstallPwaButton';
 import { PwaLifecycle } from './components/PwaLifecycle';
 import { getKenyaClockKey, getKenyaDateKey, setWorkspaceTimePreferences } from './kenyaTime';
 import { getAutomationCandidates, getDueWorkflowReminders } from './data/automation';
-import { clearOfflineWorkspace, isOfflineChangePending, readOfflineWorkspace, writeOfflineWorkspace } from './data/offlineStore';
+import { clearLocalAlarmSound, clearOfflineWorkspace, isOfflineChangePending, readLocalAlarmSound, readOfflineWorkspace, writeLocalAlarmSound, writeOfflineWorkspace } from './data/offlineStore';
 import { doesRecurrenceOccurOnDate, getGoalProgress, getHabitAnalytics, getTaskDueAtOnDate, isTaskCompletedOnDate } from './data/moduleMetrics';
 import {
   AuthUser,
@@ -42,9 +42,13 @@ function hashForTab(tab: NavItem): string {
   return `#${encodeURIComponent(tab.toLowerCase().replaceAll(' ', '-'))}`;
 }
 
-function playUrgentRingtone(audioContext: AudioContext) {
+function playUrgentRingtone(audioContext: AudioContext, style: 'lifeos' | 'gentle' | 'digital' = 'lifeos') {
   const now = audioContext.currentTime;
-  const tones = [
+  const tones = style === 'gentle'
+    ? [{ frequency: 523, start: 0 }, { frequency: 659, start: 0.38 }, { frequency: 784, start: 0.76 }]
+    : style === 'digital'
+      ? [{ frequency: 1046, start: 0 }, { frequency: 784, start: 0.16 }, { frequency: 1046, start: 0.32 }, { frequency: 784, start: 0.48 }]
+      : [
     { frequency: 880, start: 0 },
     { frequency: 660, start: 0.24 },
     { frequency: 880, start: 0.58 },
@@ -57,15 +61,16 @@ function playUrgentRingtone(audioContext: AudioContext) {
     const oscillator = audioContext.createOscillator();
     const gain = audioContext.createGain();
     const toneStart = now + start;
-    oscillator.type = 'sine';
+    oscillator.type = style === 'digital' ? 'square' : 'sine';
     oscillator.frequency.setValueAtTime(frequency, toneStart);
     gain.gain.setValueAtTime(0.0001, toneStart);
-    gain.gain.exponentialRampToValueAtTime(0.16, toneStart + 0.02);
-    gain.gain.exponentialRampToValueAtTime(0.0001, toneStart + 0.2);
+    const duration = style === 'gentle' ? 0.34 : style === 'digital' ? 0.12 : 0.2;
+    gain.gain.exponentialRampToValueAtTime(style === 'gentle' ? 0.1 : 0.16, toneStart + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, toneStart + duration);
     oscillator.connect(gain);
     gain.connect(audioContext.destination);
     oscillator.start(toneStart);
-    oscillator.stop(toneStart + 0.21);
+    oscillator.stop(toneStart + duration + 0.01);
   });
 }
 
@@ -96,8 +101,12 @@ export default function App() {
   const [activeEventReminder, setActiveEventReminder] = useState<CalendarEvent | null>(null);
   const [activeInAppAlarm, setActiveInAppAlarm] = useState<string | null>(null);
   const [popupNotification, setPopupNotification] = useState<LifeNotification | null>(null);
+  const [deviceSoundName, setDeviceSoundName] = useState('');
+  const [deviceSoundError, setDeviceSoundError] = useState('');
   const [taskActionMessage, setTaskActionMessage] = useState('');
   const audioContextRef = useRef<AudioContext | null>(null);
+  const deviceAudioRef = useRef<HTMLAudioElement | null>(null);
+  const deviceAudioUrlRef = useRef<string | null>(null);
   const alertedTaskIdsRef = useRef(new Set<string>());
   const alertedEventOccurrencesRef = useRef(new Set<string>());
   const processedAutomationKeysRef = useRef(new Set<string>());
@@ -114,6 +123,30 @@ export default function App() {
   const getWorkspaceSnapshot = (): WorkspaceState => ({ tasks, events, habits, goals, finance, profile, intelligence, personalization });
   const currentWorkspaceRef = useRef<WorkspaceState | null>(null);
   currentWorkspaceRef.current = getWorkspaceSnapshot();
+
+  useEffect(() => {
+    let current = true;
+    if (deviceAudioUrlRef.current) URL.revokeObjectURL(deviceAudioUrlRef.current);
+    deviceAudioUrlRef.current = null;
+    deviceAudioRef.current = null;
+    setDeviceSoundName('');
+    if (authUser?.id) {
+      void readLocalAlarmSound(authUser.id).then((sound) => {
+        if (!current || !sound) return;
+        const url = URL.createObjectURL(sound.blob);
+        deviceAudioUrlRef.current = url;
+        deviceAudioRef.current = new Audio(url);
+        deviceAudioRef.current.preload = 'auto';
+        setDeviceSoundName(sound.name);
+      }).catch((error: unknown) => console.error('Unable to load the device alarm sound.', error));
+    }
+    return () => {
+      current = false;
+      if (deviceAudioUrlRef.current) URL.revokeObjectURL(deviceAudioUrlRef.current);
+      deviceAudioUrlRef.current = null;
+      deviceAudioRef.current = null;
+    };
+  }, [authUser?.id]);
   const applyWorkspaceSnapshot = (state: WorkspaceState) => {
     setTasks(state.tasks); setEvents(state.events); setHabits(state.habits); setGoals(state.goals); setFinance(state.finance);
     setProfile(state.profile); setIntelligence(state.intelligence); setPersonalization(state.personalization);
@@ -472,12 +505,15 @@ export default function App() {
       if (intelligence.popupNotifications) setActiveReminderTask(taskToRemind);
 
       const audioContext = audioContextRef.current;
-      if (intelligence.alarmSound === 'lifeos' && audioContext?.state === 'running') {
-        playUrgentRingtone(audioContext);
-      } else if (intelligence.alarmSound === 'lifeos' && audioContext?.state === 'suspended') {
+      if (intelligence.alarmSound === 'device' && deviceAudioRef.current) {
+        deviceAudioRef.current.currentTime = 0;
+        void deviceAudioRef.current.play().catch(() => undefined);
+      } else if (intelligence.alarmSound !== 'silent' && audioContext?.state === 'running') {
+        playUrgentRingtone(audioContext, intelligence.alarmSound === 'gentle' || intelligence.alarmSound === 'digital' ? intelligence.alarmSound : 'lifeos');
+      } else if (intelligence.alarmSound !== 'silent' && audioContext?.state === 'suspended') {
         void audioContext
           .resume()
-          .then(() => playUrgentRingtone(audioContext))
+          .then(() => playUrgentRingtone(audioContext, intelligence.alarmSound === 'gentle' || intelligence.alarmSound === 'digital' ? intelligence.alarmSound : 'lifeos'))
           .catch((error: unknown) => console.error('Unable to play the urgent task ringtone.', error));
       }
 
@@ -536,19 +572,27 @@ export default function App() {
   }, [isWorkspaceReady, activeInAppAlarm, intelligence.alarms, intelligence.alarmSound, addNotification]);
 
   useEffect(() => {
-    if (!activeInAppAlarm || intelligence.alarmSound !== 'lifeos') return;
+    if (!activeInAppAlarm || intelligence.alarmSound === 'silent') return;
+    if (intelligence.alarmSound === 'device' && deviceAudioRef.current) {
+      const audio = deviceAudioRef.current;
+      audio.loop = true;
+      audio.currentTime = 0;
+      void audio.play().catch(() => undefined);
+      return () => { audio.pause(); audio.loop = false; audio.currentTime = 0; };
+    }
+    const tone = intelligence.alarmSound === 'gentle' || intelligence.alarmSound === 'digital' ? intelligence.alarmSound : 'lifeos';
     const play = () => {
       try {
         const context = audioContextRef.current ?? new AudioContext();
         audioContextRef.current = context;
-        if (context.state === 'running') playUrgentRingtone(context);
-        else if (context.state === 'suspended') void context.resume().then(() => playUrgentRingtone(context)).catch(() => undefined);
+        if (context.state === 'running') playUrgentRingtone(context, tone);
+        else if (context.state === 'suspended') void context.resume().then(() => playUrgentRingtone(context, tone)).catch(() => undefined);
       } catch { /* Browser audio policies may block sound until the user interacts. */ }
     };
     play();
     const timer = window.setInterval(play, 3500);
     return () => window.clearInterval(timer);
-  }, [activeInAppAlarm, intelligence.alarmSound]);
+  }, [activeInAppAlarm, intelligence.alarmSound, deviceSoundName]);
 
   const finishAlarm = (snooze = false) => {
     const alarm = intelligence.alarms.find((item) => item.id === activeInAppAlarm);
@@ -561,16 +605,64 @@ export default function App() {
   };
 
   const previewAlarmSound = () => {
-    if (intelligence.alarmSound !== 'lifeos') return;
+    if (intelligence.alarmSound === 'silent') return;
+    if (intelligence.alarmSound === 'device' && deviceAudioRef.current) {
+      const audio = deviceAudioRef.current;
+      audio.loop = false; audio.currentTime = 0; void audio.play().catch(() => undefined);
+      return;
+    }
     try {
       const AudioContextConstructor = window.AudioContext;
       if (!audioContextRef.current || audioContextRef.current.state === 'closed') audioContextRef.current = new AudioContextConstructor();
       const context = audioContextRef.current;
-      if (context.state === 'suspended') void context.resume().then(() => playUrgentRingtone(context)).catch(() => undefined);
-      else playUrgentRingtone(context);
+      const tone = intelligence.alarmSound === 'gentle' || intelligence.alarmSound === 'digital' ? intelligence.alarmSound : 'lifeos';
+      if (context.state === 'suspended') void context.resume().then(() => playUrgentRingtone(context, tone)).catch(() => undefined);
+      else playUrgentRingtone(context, tone);
     } catch (error) {
       console.error('Unable to preview the LifeOS chime.', error);
     }
+  };
+
+  const handleSelectDeviceSound = async (file: File | null) => {
+    if (!authUser?.id) { setDeviceSoundError('Sign in to save a device sound to this browser profile.'); return; }
+    setDeviceSoundError('');
+    if (!file) {
+      try {
+        await clearLocalAlarmSound(authUser.id);
+        if (deviceAudioUrlRef.current) URL.revokeObjectURL(deviceAudioUrlRef.current);
+        deviceAudioUrlRef.current = null;
+        deviceAudioRef.current = null;
+        setDeviceSoundName('');
+        setIntelligence((previous) => ({ ...previous, alarmSound: previous.alarmSound === 'device' ? 'lifeos' : previous.alarmSound }));
+      } catch (error) { console.error('Unable to remove the device alarm sound.', error); }
+      return;
+    }
+    const allowedAudioFile = file.type.startsWith('audio/') || /\.(mp3|wav|ogg|oga|m4a|aac|webm)$/i.test(file.name);
+    if (!allowedAudioFile || file.size > 5 * 1024 * 1024) {
+      setDeviceSoundError('Choose an audio file up to 5 MB (MP3, WAV, OGG, M4A, AAC, or WebM).');
+      return;
+    }
+    const probeUrl = URL.createObjectURL(file);
+    try {
+      const duration = await new Promise<number>((resolve, reject) => {
+        const probe = new Audio();
+        probe.onloadedmetadata = () => resolve(probe.duration);
+        probe.onerror = () => reject(new Error('This audio file could not be opened by the browser.'));
+        probe.src = probeUrl;
+      });
+      if (!Number.isFinite(duration) || duration > 30) throw new Error('Choose an audio clip that is 30 seconds or shorter.');
+      await writeLocalAlarmSound({ userId: authUser.id, name: file.name, type: file.type || 'audio/*', blob: file });
+      if (deviceAudioUrlRef.current) URL.revokeObjectURL(deviceAudioUrlRef.current);
+      const url = URL.createObjectURL(file);
+      deviceAudioUrlRef.current = url;
+      deviceAudioRef.current = new Audio(url);
+      deviceAudioRef.current.preload = 'auto';
+      setDeviceSoundName(file.name);
+      setIntelligence((previous) => ({ ...previous, alarmSound: 'device' }));
+      if (deviceAudioRef.current) void deviceAudioRef.current.play().catch(() => undefined);
+    } catch (error) {
+      setDeviceSoundError(error instanceof Error ? error.message : 'LifeOS could not use that audio file.');
+    } finally { URL.revokeObjectURL(probeUrl); }
   };
 
   useEffect(() => {
@@ -977,6 +1069,9 @@ export default function App() {
         intelligence={intelligence}
         onUpdateIntelligence={setIntelligence}
         onPreviewAlarmSound={previewAlarmSound}
+        deviceSoundName={deviceSoundName}
+        deviceSoundError={deviceSoundError}
+        onSelectDeviceSound={(file) => void handleSelectDeviceSound(file)}
         personalization={personalization}
         onUpdatePersonalization={setPersonalization}
         onExportWorkspace={handleExportWorkspace}

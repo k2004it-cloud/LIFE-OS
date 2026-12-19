@@ -65,6 +65,12 @@ test('normalizes saved in-app alarm schedules and rejects invalid alarm times', 
   assert.throws(() => normalizeWorkspaceState({ intelligence: { alarms: [{ id: 'alarm-1', label: 'Bad alarm', time: '25:90', weekdays: [1], enabled: true }] } }), /invalid schedule/);
 });
 
+test('preserves selectable alarm tones and falls back from the legacy classic key', () => {
+  assert.equal(normalizeWorkspaceState({ intelligence: { alarmSound: 'digital' } }).intelligence.alarmSound, 'digital');
+  assert.equal(normalizeWorkspaceState({ intelligence: { alarmSound: 'device' } }).intelligence.alarmSound, 'device');
+  assert.equal(normalizeWorkspaceState({ intelligence: { alarmSound: 'classic' } }).intelligence.alarmSound, 'lifeos');
+});
+
 test('normalizes workflow schedules and preserves valid daily progress', () => {
   const state = normalizeWorkspaceState({
     personalization: {

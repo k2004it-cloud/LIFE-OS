@@ -20,8 +20,8 @@
 
 ### Notification pop-ups and alarms
 
-- Settings include in-app pop-ups, a LifeOS chime or silent mode, and saved weekly alarm schedules with enable/disable and delete controls. Alarms use East Africa time, repeat their chime while displayed, and offer snooze for five minutes or stop.
-- The LifeOS chime is synthesized in the browser and requires browser audio permission/user engagement. Browser notification sounds are controlled by the operating system/browser; LifeOS cannot select an arbitrary system ringtone.
+- Settings include in-app pop-ups, three built-in LifeOS chimes, silent mode, and the option to select a short audio file from this device. The custom file is stored locally in this browser and is not synced to other devices. Weekly alarms use East Africa time, repeat their sound while displayed, and offer snooze for five minutes or stop.
+- LifeOS chimes are synthesized in the browser and custom files play locally; both require browser audio permission/user engagement. Browser notification sounds are controlled by the operating system/browser; LifeOS cannot read the device's private ringtone list directly.
 - Scheduled alarms and reminder pop-ups run only while LifeOS is open. They do not wake a closed browser, and Web Push/background scheduling is not configured.
 
 ### PWA and navigation
