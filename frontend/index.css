@@ -616,6 +616,16 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .urgent-reminder-toast button { padding: 7px 9px; border: 1px solid rgba(65, 156, 255, 0.48); border-radius: 6px; color: #fff; background: #0878ed; font-size: 9px; font-weight: 600; cursor: pointer; }
 .urgent-reminder-toast button.urgent-reminder-dismiss { border-color: rgba(151, 169, 200, 0.3); color: #bcc9df; background: transparent; }
 
+/* The View All dialogs use a light surface regardless of the workspace theme. */
+.lifeos-view-modal-dialog { width: min(760px, calc(100vw - 32px)); max-height: min(88dvh, calc(100dvh - 32px)); color: #1e293b; }
+.lifeos-view-modal-content { min-width: 0; color: #334155; }
+.lifeos-view-modal-content input:not([type="checkbox"]):not([type="radio"]), .lifeos-view-modal-content select, .lifeos-view-modal-content textarea { min-width: 0; min-height: 42px; border-color: #cbd5e1; color: #1e293b; background-color: #fff; }
+.lifeos-view-modal-content input::placeholder, .lifeos-view-modal-content textarea::placeholder { color: #64748b; opacity: 1; }
+.lifeos-view-modal-content input:disabled, .lifeos-view-modal-content select:disabled, .lifeos-view-modal-content textarea:disabled { color: #64748b; background-color: #f1f5f9; }
+.lifeos-view-modal-content input[type="checkbox"] { accent-color: #2563eb; }
+.lifeos-view-modal-content select option { color: #1e293b; background: #fff; }
+@media (max-width: 640px) { .lifeos-view-modal-dialog { width: calc(100vw - 20px); max-height: calc(100dvh - 20px); border-radius: 18px; } .lifeos-view-modal-content { padding: 16px; } }
+
 .alarm-settings-card { margin-top: 8px; padding: 16px; border: 1px solid rgba(92, 145, 219, .24); border-radius: 14px; background: linear-gradient(140deg, rgba(14, 34, 66, .82), rgba(8, 20, 42, .62)); }
 .alarm-device-picker { margin-top: 8px; padding: 13px 14px; border: 1px solid rgba(112, 145, 197, .18); border-radius: 11px; background: rgba(10, 24, 49, .38); }
 .alarm-device-picker > label { display: flex; align-items: center; justify-content: space-between; gap: 16px; }

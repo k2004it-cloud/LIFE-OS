@@ -485,7 +485,7 @@ export const ViewAllModal: React.FC<ViewAllModalProps> = ({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm animate-in fade-in duration-200" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
       <div
-        className="w-full max-w-2xl bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[85vh]"
+        className="lifeos-view-modal-dialog w-full max-w-2xl bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[85vh]"
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
@@ -519,7 +519,7 @@ export const ViewAllModal: React.FC<ViewAllModalProps> = ({
         </div>
 
         {/* Content based on type */}
-        <div className="p-6 overflow-y-auto space-y-6 flex-1">
+        <div className="lifeos-view-modal-content p-6 overflow-y-auto space-y-6 flex-1">
           {/* 1. TASKS */}
           {type === 'tasks' && (
             <div>
