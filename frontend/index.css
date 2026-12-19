@@ -1388,3 +1388,14 @@ button:focus-visible {
   .personalization-savebar { position: static; }
   .personalization-savebar span { flex-basis: 100%; }
 }
+
+/* Phase 5 reliability surfaces */
+.pwa-lifecycle-banner { position: fixed; z-index: 90; bottom: 12px; left: 50%; display: flex; align-items: center; gap: 12px; width: min(620px, calc(100vw - 24px)); padding: 12px 14px; transform: translateX(-50%); border: 1px solid var(--panel-border); border-radius: 12px; color: #eef4ff; background: #0a1730; box-shadow: 0 10px 32px #0009; font-size: 13px; }
+.pwa-lifecycle-banner span { flex: 1; }
+.pwa-lifecycle-banner button { display: inline-flex; align-items: center; gap: 6px; padding: 8px 11px; border: 1px solid var(--lifeos-accent); border-radius: 8px; color: white; background: #12334d; white-space: nowrap; }
+.app-error-screen { min-height: 100vh; display: grid; align-content: center; justify-items: center; gap: 14px; padding: 24px; color: #e7efff; background: #070d1c; text-align: center; }
+.app-error-screen p { max-width: 480px; color: #a9b8d1; }
+.app-error-screen button { padding: 10px 15px; border: 1px solid #3bd4f5; border-radius: 9px; color: #fff; background: #123c56; }
+:root[data-lifeos-theme="light"] .pwa-lifecycle-banner { color: #18243a; background: white; }
+@media (max-width: 640px) { .pwa-lifecycle-banner { align-items: flex-start; flex-direction: column; } }
+.app-loading-screen { min-height: 60vh; display: grid; place-items: center; color: #a9b8d1; font-size: 14px; }

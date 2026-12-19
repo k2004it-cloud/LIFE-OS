@@ -8,7 +8,7 @@ interface BeforeInstallPromptEvent extends Event {
 
 export function InstallPwaButton() {
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
-  const [installError, setInstallError] = useState('');
+  const [manualInstall, setManualInstall] = useState<'ios' | 'chromium' | null>(null);
 
   useEffect(() => {
     const handleInstallPrompt = (event: Event) => {
@@ -17,8 +17,15 @@ export function InstallPwaButton() {
     };
     const handleAppInstalled = () => {
       setInstallPrompt(null);
-      setInstallError('');
+      setManualInstall(null);
     };
+    const userAgent = navigator.userAgent;
+    const ios = /iPad|iPhone|iPod/.test(userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const safari = /Safari/.test(userAgent) && !/CriOS|FxiOS|EdgiOS|OPiOS/.test(userAgent);
+    const chromium = (/Android/.test(userAgent) && /Chrome/.test(userAgent)) || /Chrome|Edg/.test(userAgent);
+    const standalone = window.matchMedia('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
+    if (!standalone && ios && safari) setManualInstall('ios');
+    else if (!standalone && chromium && window.isSecureContext && 'serviceWorker' in navigator) setManualInstall('chromium');
 
     window.addEventListener('beforeinstallprompt', handleInstallPrompt);
     window.addEventListener('appinstalled', handleAppInstalled);
@@ -30,28 +37,22 @@ export function InstallPwaButton() {
 
   const installApp = async () => {
     if (!installPrompt) return;
-    const prompt = installPrompt;
-    setInstallPrompt(null);
-    setInstallError('');
     try {
+      const prompt = installPrompt;
+      setInstallPrompt(null);
       await prompt.prompt();
-      await prompt.userChoice;
+      const choice = await prompt.userChoice;
+      if (choice.outcome === 'accepted') setManualInstall(null);
     } catch {
-      setInstallError('Installation could not start. Use your browser menu to install LifeOS.');
+      setManualInstall('chromium');
     }
   };
 
-  if (!installPrompt && !installError) return null;
-
+  if (!installPrompt && !manualInstall) return null;
   return (
     <div className="fixed bottom-16 right-4 z-[65] flex flex-col items-end gap-2">
-      {installError && <p role="alert" className="max-w-xs rounded-lg bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 shadow">{installError}</p>}
-      {installPrompt && (
-        <button type="button" onClick={() => void installApp()} className="inline-flex items-center gap-2 rounded-full bg-blue-600 px-4 py-3 text-sm font-bold text-white shadow-xl hover:bg-blue-700">
-          <Download size={16} />
-          Install LifeOS
-        </button>
-      )}
+      {installPrompt && <button type="button" onClick={() => void installApp()} className="inline-flex items-center gap-2 rounded-full bg-blue-600 px-4 py-3 text-sm font-bold text-white shadow-xl hover:bg-blue-700"><Download size={16} />Install LifeOS</button>}
+      {!installPrompt && manualInstall && <p className="max-w-xs rounded-xl border border-slate-600 bg-slate-950/95 px-4 py-3 text-xs font-medium text-white shadow-xl" role="note">{manualInstall === 'ios' ? 'To install LifeOS: open this page in Safari, tap Share, then Add to Home Screen.' : 'To install LifeOS: open your browser menu and choose Install app or Add to Home screen.'}</p>}
     </div>
   );
 }

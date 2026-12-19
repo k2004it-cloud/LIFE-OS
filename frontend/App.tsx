@@ -1,16 +1,17 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { ReferenceDashboard } from './components/ReferenceDashboard';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { ExploreAIModal } from './components/ExploreAIModal';
 import { NotificationsModal } from './components/NotificationsModal';
 import { PremiumModal } from './components/PremiumModal';
 import { SearchModal } from './components/SearchModal';
 import { ModalType, ViewAllModal } from './components/ViewAllModal';
 import { createDefaultIntelligenceSettings, createDefaultPersonalization, createEmptyFinance, createEmptyProfile } from './data/emptyState';
-import { ActivityEvent, AutomationExecution, CalendarEvent, FinancialData, Goal, Habit, IntelligenceSettings, LifeNotification, LifeProfile, NavItem, PersonalizationSettings, Task } from './types';
+import { ActivityEvent, AutomationExecution, CalendarEvent, FinancialData, Goal, Habit, IntelligenceSettings, LifeNotification, LifeProfile, NavItem, PersonalizationSettings, Task, WorkspaceState } from './types';
 import { AuthModal } from './components/AuthModal';
 import { InstallPwaButton } from './components/InstallPwaButton';
+import { PwaLifecycle } from './components/PwaLifecycle';
 import { getKenyaClockKey, getKenyaDateKey, setWorkspaceTimePreferences } from './kenyaTime';
 import { getAutomationCandidates, getDueWorkflowReminders } from './data/automation';
+import { clearOfflineWorkspace, isOfflineChangePending, readOfflineWorkspace, writeOfflineWorkspace } from './data/offlineStore';
 import { doesRecurrenceOccurOnDate, getGoalProgress, getHabitAnalytics, getTaskDueAtOnDate, isTaskCompletedOnDate } from './data/moduleMetrics';
 import {
   AuthUser,
@@ -23,7 +24,23 @@ import {
   logout,
   register,
   saveState,
+  subscribeToAuthChanges,
+  requestPasswordReset,
+  updateAccountPassword,
 } from './api';
+
+const ReferenceDashboard = lazy(() => import('./components/ReferenceDashboard').then((module) => ({ default: module.ReferenceDashboard })));
+
+const navigationItems: NavItem[] = ['Dashboard', 'Tasks', 'Calendar', 'Habits', 'Finance', 'Goals', 'AI Assistant', 'Reports', 'Settings', 'Help & Support'];
+
+function tabFromHash(): NavItem | null {
+  const slug = decodeURIComponent(window.location.hash.replace(/^#\/?/, '')).replaceAll('-', ' ');
+  return navigationItems.find((item) => item.toLowerCase() === slug.toLowerCase()) ?? null;
+}
+
+function hashForTab(tab: NavItem): string {
+  return `#${encodeURIComponent(tab.toLowerCase().replaceAll(' ', '-'))}`;
+}
 
 function playUrgentRingtone(audioContext: AudioContext) {
   const now = audioContext.currentTime;
@@ -55,8 +72,10 @@ function playUrgentRingtone(audioContext: AudioContext) {
 export default function App() {
   const [authToken, setAuthToken] = useState<string | null>(null);
   const [authUser, setAuthUser] = useState<AuthUser | null>(null);
+  const [isPasswordRecovery, setIsPasswordRecovery] = useState(false);
   const [isAuthReady, setIsAuthReady] = useState(false);
   const [isLoadingState, setIsLoadingState] = useState(false);
+  const [isWorkspaceReady, setIsWorkspaceReady] = useState(false);
   const [isOnline, setIsOnline] = useState(() => typeof navigator === 'undefined' || navigator.onLine);
   const [persistenceError, setPersistenceError] = useState('');
   const [currentTab, setCurrentTab] = useState<NavItem>('Dashboard');
@@ -85,6 +104,21 @@ export default function App() {
   const saveQueueRef = useRef<Promise<void>>(Promise.resolve());
   const saveGenerationRef = useRef(0);
   const [hasSyncConflict, setHasSyncConflict] = useState(false);
+  const [hasPendingSync, setHasPendingSync] = useState(false);
+  const workspaceBaselineRef = useRef('');
+  const pendingOfflineRef = useRef(false);
+  const retryCountRef = useRef(0);
+  const [retryTick, setRetryTick] = useState(0);
+  const getWorkspaceSnapshot = (): WorkspaceState => ({ tasks, events, habits, goals, finance, profile, intelligence, personalization });
+  const currentWorkspaceRef = useRef<WorkspaceState | null>(null);
+  currentWorkspaceRef.current = getWorkspaceSnapshot();
+  const applyWorkspaceSnapshot = (state: WorkspaceState) => {
+    setTasks(state.tasks); setEvents(state.events); setHabits(state.habits); setGoals(state.goals); setFinance(state.finance);
+    setProfile(state.profile); setIntelligence(state.intelligence); setPersonalization(state.personalization);
+    setCurrentTab(tabFromHash() ?? state.personalization.general.landingPage);
+    notificationKeysRef.current = new Set(state.intelligence.notifications.map((item) => item.sourceKey));
+    processedAutomationKeysRef.current = new Set(state.intelligence.automationHistory.map((item) => item.sourceKey));
+  };
 
   useEffect(() => {
     const updateOnlineStatus = () => setIsOnline(navigator.onLine);
@@ -96,8 +130,20 @@ export default function App() {
     };
   }, []);
 
+  useEffect(() => {
+    const handleUnhandledRejection = (event: PromiseRejectionEvent) => {
+      console.error('LifeOS background operation failed:', { name: event.reason instanceof Error ? event.reason.name : 'UnknownError' });
+      setPersistenceError('LifeOS could not finish a background action. Your local workspace is kept; retry when the connection is stable.');
+    };
+    window.addEventListener('unhandledrejection', handleUnhandledRejection);
+    return () => window.removeEventListener('unhandledrejection', handleUnhandledRejection);
+  }, []);
+
   const resetWorkspace = () => {
     saveGenerationRef.current += 1;
+    workspaceRevisionRef.current = null;
+    workspaceBaselineRef.current = '';
+    pendingOfflineRef.current = false;
     setTasks([]);
     setEvents([]);
     setHabits([]);
@@ -106,6 +152,9 @@ export default function App() {
     setProfile(createEmptyProfile());
     setIntelligence(createDefaultIntelligenceSettings());
     setPersonalization(createDefaultPersonalization());
+    setHasPendingSync(false);
+    setIsWorkspaceReady(false);
+    setHasSyncConflict(false);
     alertedTaskIdsRef.current.clear();
     alertedEventOccurrencesRef.current.clear();
     processedAutomationKeysRef.current.clear();
@@ -114,6 +163,27 @@ export default function App() {
 
   useEffect(() => {
     let cancelled = false;
+    let unsubscribeAuth: () => void = () => {};
+    try {
+      unsubscribeAuth = subscribeToAuthChanges((signedIn, refreshedToken, event) => {
+        if (event === 'PASSWORD_RECOVERY' && refreshedToken) {
+          setIsPasswordRecovery(true);
+          setAuthToken(refreshedToken);
+          return;
+        }
+        if (signedIn) {
+          if (refreshedToken) setAuthToken((current) => current ? refreshedToken : current);
+          return;
+        }
+        resetWorkspace();
+        setAuthToken(null);
+        setAuthUser(null);
+        setIsLoadingState(false);
+        setCurrentTab('Dashboard');
+      });
+    } catch {
+      // getStoredAuth below reports missing or invalid Supabase configuration to the user.
+    }
     getStoredAuth()
       .then((auth) => {
         if (cancelled || !auth) return;
@@ -121,85 +191,207 @@ export default function App() {
         setAuthToken(auth.token);
         setAuthUser(auth.user);
       })
-      .catch((error: unknown) => {
-        if (!cancelled) setPersistenceError(error instanceof Error ? error.message : 'Unable to connect to Supabase.');
+      .catch(() => {
+        if (!cancelled) setPersistenceError('LifeOS could not restore your sign-in session. Check your connection or sign in again.');
       })
       .finally(() => {
         if (!cancelled) setIsAuthReady(true);
       });
     return () => {
       cancelled = true;
+      unsubscribeAuth();
     };
   }, []);
 
   useEffect(() => {
-    if (!authToken) return;
+    const restoreRoute = () => {
+      const tab = tabFromHash();
+      if (tab) setCurrentTab(tab);
+    };
+    window.addEventListener('popstate', restoreRoute);
+    window.addEventListener('hashchange', restoreRoute);
+    return () => {
+      window.removeEventListener('popstate', restoreRoute);
+      window.removeEventListener('hashchange', restoreRoute);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!authToken || isWorkspaceReady) return;
     let cancelled = false;
     setIsLoadingState(true);
-    getState(authToken)
-      .then(({ state, revision }) => {
+    void (async () => {
+      const cached = authUser?.id ? await readOfflineWorkspace(authUser.id).catch(() => null) : null;
+      try {
+        const remote = await getState(authToken);
         if (cancelled) return;
-        workspaceRevisionRef.current = revision;
-        setHasSyncConflict(false);
-        setTasks(state.tasks);
-        setEvents(state.events);
-        setHabits(state.habits);
-        setGoals(state.goals);
-        setFinance(state.finance);
-        if (state.profile) setProfile(state.profile);
-        setIntelligence(state.intelligence ?? createDefaultIntelligenceSettings());
-        setPersonalization(state.personalization ?? createDefaultPersonalization());
-        setCurrentTab(state.personalization?.general.landingPage ?? 'Dashboard');
-        notificationKeysRef.current = new Set((state.intelligence?.notifications ?? []).map((item) => item.sourceKey));
-        processedAutomationKeysRef.current = new Set((state.intelligence?.automationHistory ?? []).map((item) => item.sourceKey));
-        setPersistenceError('');
-      })
-      .catch((error: unknown) => {
-        if (!cancelled) {
-          resetWorkspace();
-          setAuthToken(null);
-          setAuthUser(null);
-          setPersistenceError(error instanceof Error ? error.message : 'Unable to restore your workspace.');
+        if (cached?.pendingSync) {
+          try {
+            const revision = await saveState(authToken, cached.state, cached.revision);
+            workspaceRevisionRef.current = revision;
+            pendingOfflineRef.current = false;
+            setHasPendingSync(false);
+            workspaceBaselineRef.current = JSON.stringify(cached.state);
+            applyWorkspaceSnapshot(cached.state);
+            setIsWorkspaceReady(true);
+            if (authUser?.id) void writeOfflineWorkspace({ ...cached, revision, pendingSync: false, savedLocallyAt: new Date().toISOString() }).catch(() => undefined);
+          } catch (error) {
+            if (!(error instanceof WorkspaceConflictError)) throw error;
+            workspaceRevisionRef.current = cached.revision;
+            pendingOfflineRef.current = true;
+            setHasPendingSync(true);
+            workspaceBaselineRef.current = JSON.stringify(cached.state);
+            applyWorkspaceSnapshot(cached.state);
+            setIsWorkspaceReady(true);
+            setHasSyncConflict(true);
+            setPersistenceError('This saved workspace changed on another device. Your offline copy is preserved here; export it or choose which version to keep.');
+          }
+        } else {
+          workspaceRevisionRef.current = remote.revision;
+          pendingOfflineRef.current = false;
+          setHasPendingSync(false);
+          workspaceBaselineRef.current = JSON.stringify(remote.state);
+          applyWorkspaceSnapshot(remote.state);
+          setIsWorkspaceReady(true);
+          if (authUser?.id) void writeOfflineWorkspace({ userId: authUser.id, state: remote.state, revision: remote.revision, pendingSync: false, savedLocallyAt: new Date().toISOString() }).catch(() => undefined);
+          setHasSyncConflict(false);
+          setPersistenceError('');
         }
-      })
+      } catch (error) {
+        if (cancelled) return;
+        if (cached) {
+          workspaceRevisionRef.current = cached.revision;
+          pendingOfflineRef.current = cached.pendingSync;
+          setHasPendingSync(cached.pendingSync);
+          workspaceBaselineRef.current = JSON.stringify(cached.state);
+          applyWorkspaceSnapshot(cached.state);
+          setIsWorkspaceReady(true);
+          setHasSyncConflict(false);
+          setPersistenceError('');
+        } else {
+          setIsWorkspaceReady(false);
+          setPersistenceError('LifeOS could not load your workspace. Check the connection and retry; your browser copy has not been replaced.');
+        }
+      }
+    })()
       .finally(() => {
         if (!cancelled) setIsLoadingState(false);
       });
     return () => {
       cancelled = true;
     };
-  }, [authToken]);
+  }, [authToken, authUser?.id]);
 
   useEffect(() => {
-    if (!authToken || isLoadingState || !isOnline || hasSyncConflict) return;
+    if (!authUser?.id || !authToken || isLoadingState || !isWorkspaceReady) return;
+    const snapshot = getWorkspaceSnapshot();
+    const serialized = JSON.stringify(snapshot);
+    const pendingSync = isOfflineChangePending(serialized, workspaceBaselineRef.current, pendingOfflineRef.current);
+    pendingOfflineRef.current = pendingSync;
+    setHasPendingSync(pendingSync);
+    void writeOfflineWorkspace({ userId: authUser.id, state: snapshot, revision: workspaceRevisionRef.current, pendingSync, savedLocallyAt: new Date().toISOString() })
+      .catch(() => setPersistenceError('This browser could not save an offline copy. Keep LifeOS open while you reconnect so changes can sync.'));
+  }, [authUser?.id, authToken, isLoadingState, isWorkspaceReady, tasks, events, habits, goals, finance, profile, intelligence, personalization]);
+
+  useEffect(() => {
+    if (!authToken || isLoadingState || !isWorkspaceReady || !isOnline || hasSyncConflict) return;
+    const snapshotForCheck = getWorkspaceSnapshot();
+    if (!isOfflineChangePending(JSON.stringify(snapshotForCheck), workspaceBaselineRef.current, pendingOfflineRef.current)) return;
     const saveGeneration = saveGenerationRef.current;
     const timeout = window.setTimeout(() => {
       saveQueueRef.current = saveQueueRef.current.then(async () => {
         if (saveGeneration !== saveGenerationRef.current) return;
         try {
-          const revision = await saveState(authToken, { tasks, events, habits, goals, finance, profile, intelligence, personalization }, workspaceRevisionRef.current);
+          const snapshot = getWorkspaceSnapshot();
+          const revision = await saveState(authToken, snapshot, workspaceRevisionRef.current);
           workspaceRevisionRef.current = revision;
+          const latestSnapshot = currentWorkspaceRef.current ?? snapshot;
+          const newerLocalEdits = JSON.stringify(latestSnapshot) !== JSON.stringify(snapshot);
+          pendingOfflineRef.current = newerLocalEdits;
+          setHasPendingSync(newerLocalEdits);
+          workspaceBaselineRef.current = JSON.stringify(snapshot);
+          retryCountRef.current = 0;
           setPersistenceError('');
+          if (authUser?.id) void writeOfflineWorkspace({ userId: authUser.id, state: latestSnapshot, revision, pendingSync: newerLocalEdits, savedLocallyAt: new Date().toISOString() }).catch(() => undefined);
         } catch (error) {
-          if (error instanceof WorkspaceConflictError) setHasSyncConflict(true);
-          setPersistenceError(error instanceof Error ? error.message : 'Unable to save changes.');
+          pendingOfflineRef.current = true;
+          setHasPendingSync(true);
+          if (error instanceof WorkspaceConflictError) {
+            setHasSyncConflict(true);
+          } else if (isOnline && retryCountRef.current < 6) {
+            const delay = Math.min(30_000, 1000 * 2 ** retryCountRef.current);
+            retryCountRef.current += 1;
+            window.setTimeout(() => setRetryTick((tick) => tick + 1), delay);
+          }
+          setPersistenceError(error instanceof WorkspaceConflictError ? error.message : !isOnline ? 'Connection lost. Your changes are saved on this device and will retry when you reconnect.' : 'LifeOS could not sync this change. Your local copy is kept; retry in a moment.');
         }
       });
     }, 300);
     return () => window.clearTimeout(timeout);
-  }, [authToken, isLoadingState, isOnline, hasSyncConflict, tasks, events, habits, goals, finance, profile, intelligence, personalization]);
+  }, [authToken, authUser?.id, isLoadingState, isWorkspaceReady, isOnline, hasSyncConflict, retryTick, tasks, events, habits, goals, finance, profile, intelligence, personalization]);
 
   const reloadLatestWorkspace = () => {
     if (!authToken) return;
+    if (pendingOfflineRef.current && !window.confirm('Reloading the server copy will replace the offline changes currently open in LifeOS. Download an export first if you want to keep a copy. Continue?')) return;
     setIsLoadingState(true);
     saveGenerationRef.current += 1;
     void saveQueueRef.current.then(() => getState(authToken)).then(({ state, revision }) => {
       workspaceRevisionRef.current = revision;
+      pendingOfflineRef.current = false;
+      setHasPendingSync(false);
+      workspaceBaselineRef.current = JSON.stringify(state);
       setTasks(state.tasks); setEvents(state.events); setHabits(state.habits); setGoals(state.goals); setFinance(state.finance);
       setProfile(state.profile); setIntelligence(state.intelligence); setPersonalization(state.personalization);
+      if (authUser?.id) void writeOfflineWorkspace({ userId: authUser.id, state, revision, pendingSync: false, savedLocallyAt: new Date().toISOString() }).catch(() => undefined);
       setHasSyncConflict(false); setPersistenceError('');
-    }).catch((error: unknown) => setPersistenceError(error instanceof Error ? error.message : 'Unable to reload the latest workspace.'))
+    }).catch(() => setPersistenceError('LifeOS could not reload the server copy. Your offline copy is still available.'))
       .finally(() => setIsLoadingState(false));
+  };
+
+  const keepOfflineWorkspace = async () => {
+    if (!authToken || !authUser?.id || !pendingOfflineRef.current) return;
+    if (!window.confirm('This replaces the server workspace with this browser’s offline copy. LifeOS will download a JSON backup containing both versions first. Continue?')) return;
+    try {
+      const latest = await getState(authToken);
+      const snapshot = getWorkspaceSnapshot();
+      const backup = new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), reason: 'workspace-conflict-resolution', offlineWorkspace: snapshot, serverWorkspace: latest.state }, null, 2)], { type: 'application/json' });
+      const backupUrl = URL.createObjectURL(backup);
+      const backupLink = document.createElement('a');
+      backupLink.href = backupUrl;
+      backupLink.download = `lifeos-conflict-backup-${getKenyaDateKey()}.json`;
+      backupLink.click();
+      window.setTimeout(() => URL.revokeObjectURL(backupUrl), 1000);
+      const revision = await saveState(authToken, snapshot, latest.revision);
+      workspaceRevisionRef.current = revision;
+      workspaceBaselineRef.current = JSON.stringify(snapshot);
+      pendingOfflineRef.current = false;
+      setHasPendingSync(false);
+      setHasSyncConflict(false);
+      setPersistenceError('');
+      await writeOfflineWorkspace({ userId: authUser.id, state: snapshot, revision, pendingSync: false, savedLocallyAt: new Date().toISOString() });
+    } catch (error) {
+      if (error instanceof WorkspaceConflictError) setPersistenceError('The server changed again while resolving this conflict. Your offline copy is still preserved; reload and review the latest version.');
+      else setPersistenceError('LifeOS could not synchronize the offline copy. It is still stored on this device.');
+    }
+  };
+
+  const clearThisDeviceCopy = async () => {
+    if (!authUser?.id) return;
+    if (pendingOfflineRef.current && !window.confirm('This browser has changes that have not synced. Export them before clearing this device copy. Clear it anyway?')) return;
+    if (!pendingOfflineRef.current && !window.confirm('Remove the saved LifeOS copy from this browser? Your server workspace will not be changed.')) return;
+    try {
+      await clearOfflineWorkspace(authUser.id);
+      pendingOfflineRef.current = false;
+      setHasPendingSync(false);
+      setPersistenceError('Offline copy removed from this browser. The signed-in workspace is still available online.');
+    } catch {
+      setPersistenceError('LifeOS could not clear this browser’s offline copy. Try again from a supported browser.');
+    }
+  };
+
+  const retrySyncNow = () => {
+    retryCountRef.current = 0;
+    setRetryTick((tick) => tick + 1);
   };
 
   useEffect(() => {
@@ -210,6 +402,7 @@ export default function App() {
     document.documentElement.dataset.lifeosTextSize = theme.textSize;
     document.documentElement.dataset.lifeosAnimations = theme.animations ? 'on' : 'off';
     document.documentElement.style.setProperty('--lifeos-accent', theme.accentColor);
+    document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')?.setAttribute('content', theme.accentColor);
   }, [personalization.theme]);
 
   useEffect(() => setWorkspaceTimePreferences(personalization.general), [personalization.general.timeZone, personalization.general.dateFormat, personalization.general.timeFormat]);
@@ -615,7 +808,9 @@ export default function App() {
 
   const handleDeleteAccount = async () => {
     if (!authToken) throw new Error('Sign in again before deleting your account.');
+    const deletedUserId = authUser?.id;
     await deleteLifeOSAccount(authToken);
+    if (deletedUserId) await clearOfflineWorkspace(deletedUserId).catch(() => undefined);
     resetWorkspace();
     setAuthToken(null);
     setAuthUser(null);
@@ -625,6 +820,7 @@ export default function App() {
   };
 
   const handleSelectNavTab = (tab: NavItem) => {
+    window.history.pushState({ lifeosTab: tab }, '', hashForTab(tab));
     setCurrentTab(tab);
     setPersonalization((previous) => ({
       ...previous,
@@ -648,6 +844,15 @@ export default function App() {
     return register(name, email, password, profileAnswers);
   };
 
+  const finishPasswordRecovery = () => {
+    setIsPasswordRecovery(false);
+    window.history.replaceState(null, '', window.location.pathname);
+    if (authToken) void logout(authToken).catch(() => undefined);
+    resetWorkspace();
+    setAuthToken(null);
+    setAuthUser(null);
+  };
+
   const handleLogout = () => {
     if (!authToken) return;
     void logout(authToken)
@@ -658,21 +863,27 @@ export default function App() {
         setIsLoadingState(false);
         setCurrentTab('Dashboard');
       })
-      .catch((error: unknown) => setPersistenceError(error instanceof Error ? error.message : 'Unable to sign out.'));
+      .catch(() => setPersistenceError('LifeOS could not sign out. Check the connection and try again.'));
   };
 
   return (
     <>
       <AuthModal
-        isOpen={isAuthReady && !authToken}
+        isOpen={isAuthReady && (!authToken || isPasswordRecovery)}
         onLogin={handleLogin}
         onRegister={handleRegister}
+        recoveryMode={isPasswordRecovery}
+        onRequestPasswordReset={requestPasswordReset}
+        onUpdatePassword={updateAccountPassword}
+        onPasswordRecoveryComplete={finishPasswordRecovery}
       />
       <InstallPwaButton />
+      <PwaLifecycle />
       {persistenceError && (
         <div className="fixed bottom-16 left-1/2 z-[80] -translate-x-1/2 rounded-xl bg-rose-600 px-4 py-2 text-xs font-bold text-white shadow-xl" role="alert">
           {persistenceError}
-          {hasSyncConflict && <button type="button" className="ml-3 underline" onClick={reloadLatestWorkspace}>Reload latest workspace</button>}
+          {hasSyncConflict && <><button type="button" className="ml-3 underline" onClick={handleExportWorkspace}>Export offline copy</button><button type="button" className="ml-3 underline" onClick={() => void keepOfflineWorkspace()}>Replace server with offline copy</button><button type="button" className="ml-3 underline" onClick={reloadLatestWorkspace}>Use server copy</button></>}
+          {!hasSyncConflict && isOnline && hasPendingSync && <button type="button" className="ml-3 underline" onClick={retrySyncNow}>Retry sync</button>}
         </div>
       )}
       {taskActionMessage && (
@@ -681,6 +892,7 @@ export default function App() {
           <button type="button" onClick={() => setTaskActionMessage('')} aria-label="Dismiss task message">×</button>
         </div>
       )}
+      <Suspense fallback={<div className="app-loading-screen" role="status">Opening your LifeOS workspace…</div>}>
       <ReferenceDashboard
         currentTab={currentTab}
         tasks={tasks}
@@ -695,6 +907,7 @@ export default function App() {
         personalization={personalization}
         onUpdatePersonalization={setPersonalization}
         onExportWorkspace={handleExportWorkspace}
+        onClearOfflineCopy={clearThisDeviceCopy}
         onDeleteAccount={handleDeleteAccount}
         onSelectTab={handleSelectNavTab}
         onToggleTask={handleToggleTask}
@@ -713,7 +926,9 @@ export default function App() {
         onUpdateProfile={handleUpdateProfile}
         isDashboardLoading={!isAuthReady || (Boolean(authToken) && isLoadingState)}
         isOnline={isOnline}
+        syncStatus={hasSyncConflict ? 'conflict' : !isOnline ? (hasPendingSync ? 'offline-pending' : 'offline') : isLoadingState ? 'syncing' : hasPendingSync ? 'pending' : 'saved'}
       />
+      </Suspense>
 
       {activeReminderTask && (
         <div className="urgent-reminder-toast" role="alert">

@@ -22,6 +22,7 @@ interface PersonalizationCenterProps {
   value: PersonalizationSettings;
   onSave: (value: PersonalizationSettings) => void;
   onExport: () => void;
+  onClearOfflineCopy: () => void;
   onDeleteAccount: () => Promise<void>;
   onAiToggle: (enabled: boolean) => void;
   aiEnabled: boolean;
@@ -29,7 +30,7 @@ interface PersonalizationCenterProps {
 
 function makeId(prefix: string) { return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`; }
 
-export function PersonalizationCenter({ value, onSave, onExport, onDeleteAccount, onAiToggle, aiEnabled }: PersonalizationCenterProps) {
+export function PersonalizationCenter({ value, onSave, onExport, onClearOfflineCopy, onDeleteAccount, onAiToggle, aiEnabled }: PersonalizationCenterProps) {
   const [draft, setDraft] = useState(value);
   const [layoutName, setLayoutName] = useState('');
   const [modeName, setModeName] = useState('');
@@ -241,7 +242,8 @@ export function PersonalizationCenter({ value, onSave, onExport, onDeleteAccount
       </PanelSection>
 
       <PanelSection title="Privacy and your account" description="Personalisation is stored in this signed-in user’s LifeOS workspace. No connected external accounts are configured.">
-        <div className="privacy-actions"><button type="button" onClick={onExport}>Export my LifeOS data</button><button type="button" className="delete-account-button" onClick={() => { setDeleteOpen(true); setDeleteConfirmation(''); setDeleteError(''); }}>Delete account and data</button></div>
+        <p className="privacy-note">This browser keeps a local IndexedDB copy of your workspace for offline use. It is scoped to this browser profile and is not encrypted separately from the browser’s own storage.</p>
+        <div className="privacy-actions"><button type="button" onClick={onExport}>Export my LifeOS data</button><button type="button" onClick={onClearOfflineCopy}>Clear this device’s offline copy</button><button type="button" className="delete-account-button" onClick={() => { setDeleteOpen(true); setDeleteConfirmation(''); setDeleteError(''); }}>Delete account and data</button></div>
       </PanelSection>
 
       <div className="personalization-savebar"><span role="status">{savedMessage || 'Changes are a preview until you save.'}</span><button type="button" onClick={() => setDraft(value)}><X size={15} /> Cancel</button><button type="button" onClick={restoreDefaults}><RotateCcw size={15} /> Restore defaults</button><button type="button" className="primary-action" onClick={save}><Save size={15} /> Save personalisation</button></div>

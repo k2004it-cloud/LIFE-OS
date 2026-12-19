@@ -18,7 +18,7 @@ Personalisation is stored in the existing `lifeos_user_data.state` JSONB row for
 
 Writes now use `updated_at` as an optimistic revision. Each update must match the revision that the app loaded. If another device has saved a newer revision, the stale write is rejected and the user can reload the latest workspace. Saves are serialized within the current browser session to avoid self-conflicts.
 
-This is refresh-based cross-device sync: another authenticated device loads the saved configuration at sign-in or reload. There is no live realtime subscription or offline edit queue. Scheduled reminders run in the signed-in browser while the app is open and online.
+Cross-device sync loads the saved configuration at sign-in or reload; there is no live realtime subscription. Phase 5 adds a browser-local offline snapshot and pending write that syncs with the same revision check when the device reconnects. See [PHASE5.md](./PHASE5.md) for its conflict choices and limits. Scheduled reminders run in the signed-in browser while the app is open and online.
 
 ## Validation and deployment
 
@@ -27,8 +27,8 @@ Older accounts without personalisation data receive validated defaults on load. 
 Checks run:
 
 - `npm.cmd run lint` — passed.
-- `npm.cmd run test` — 38 tests passed.
-- `npm.cmd run build` — passed. Vite reports the existing single JavaScript bundle exceeds its 500 kB advisory threshold.
+- `npm.cmd run test` — the Phase 4 checkpoint passed 38 tests; Phase 5 adds further coverage (see [PHASE5.md](./PHASE5.md)).
+- `npm.cmd run build` — passed. The entry JavaScript chunk remains above its 500 kB advisory threshold (see [PHASE5.md](./PHASE5.md)).
 - `git diff --check` — passed with line-ending notices only.
 
 No live Supabase project credentials were available here, so cross-account RLS isolation and multi-device revision conflicts were not exercised against a deployed database.

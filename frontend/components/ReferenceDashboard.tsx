@@ -70,9 +70,11 @@ interface ReferenceDashboardProps {
   personalization: PersonalizationSettings;
   onUpdatePersonalization: (settings: PersonalizationSettings) => void;
   onExportWorkspace: () => void;
+  onClearOfflineCopy: () => void;
   onDeleteAccount: () => Promise<void>;
   isDashboardLoading: boolean;
   isOnline: boolean;
+  syncStatus: 'offline' | 'offline-pending' | 'syncing' | 'pending' | 'saved' | 'conflict';
 }
 
 const navigationGroups: { label: string; items: { name: NavItem; icon: typeof LayoutDashboard }[] }[] = [
@@ -320,6 +322,7 @@ function SelectedPage({
   personalization,
   onUpdatePersonalization,
   onExportWorkspace,
+  onClearOfflineCopy,
   onDeleteAccount,
   now,
   calendarDateKey,
@@ -327,7 +330,7 @@ function SelectedPage({
   onShiftCalendar,
   onSelectCalendarView,
   onSelectCalendarDate,
-}: Omit<ReferenceDashboardProps, 'isDashboardLoading' | 'isOnline'> & {
+}: Omit<ReferenceDashboardProps, 'isDashboardLoading' | 'isOnline' | 'syncStatus'> & {
   now: Date;
   calendarDateKey: string;
   calendarView: CalendarView;
@@ -623,6 +626,7 @@ function SelectedPage({
             value={personalization}
             onSave={onUpdatePersonalization}
             onExport={onExportWorkspace}
+            onClearOfflineCopy={onClearOfflineCopy}
             onDeleteAccount={onDeleteAccount}
             aiEnabled={intelligence.aiEnabled}
             onAiToggle={(enabled) => onUpdateIntelligence({ ...intelligence, aiEnabled: enabled })}
@@ -675,9 +679,11 @@ export function ReferenceDashboard({
   personalization,
   onUpdatePersonalization,
   onExportWorkspace,
+  onClearOfflineCopy,
   onDeleteAccount,
   isDashboardLoading,
   isOnline,
+  syncStatus,
 }: ReferenceDashboardProps) {
   const [now, setNow] = useState(() => new Date());
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -803,8 +809,8 @@ export function ReferenceDashboard({
           <label className="life-mode-switcher">Life mode<select aria-label="Life mode" value={activeMode?.id ?? ''} onChange={(event) => switchLifeMode(event.target.value)}>{personalization.modes.map((mode) => <option key={mode.id} value={mode.id}>{mode.name}</option>)}</select></label>
         </div>
         <div className="header-actions" role="group" aria-label="Workspace actions">
-          <span className={`connection-status ${isOnline ? 'online' : 'offline'}`} role="status">
-            <i aria-hidden="true" />{isOnline ? 'Online' : 'Offline'}
+          <span className={`connection-status ${syncStatus === 'saved' ? 'online' : 'offline'}`} role="status" aria-live="polite">
+            <i aria-hidden="true" />{syncStatus === 'saved' ? 'Synced' : syncStatus === 'syncing' ? 'Syncing' : syncStatus === 'pending' ? 'Waiting to sync' : syncStatus === 'conflict' ? 'Sync conflict' : syncStatus === 'offline-pending' ? 'Offline · changes saved here' : 'Offline'}
           </span>
           <button type="button" onClick={onOpenSearch} aria-label="Search LifeOS" title="Search LifeOS"><Search size={19} /></button>
           <button type="button" onClick={onOpenNotifications} aria-label={`Notifications${notificationCount ? `, ${notificationCount} unread` : ''}`} title="Notifications">
@@ -1107,6 +1113,7 @@ export function ReferenceDashboard({
               personalization={personalization}
               onUpdatePersonalization={onUpdatePersonalization}
               onExportWorkspace={onExportWorkspace}
+              onClearOfflineCopy={onClearOfflineCopy}
               onDeleteAccount={onDeleteAccount}
               calendarDateKey={calendarDateKey}
               calendarView={calendarView}

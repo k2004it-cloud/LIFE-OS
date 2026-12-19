@@ -2,6 +2,7 @@
 
 For the Phase 3 intelligence scope, implemented predictions, data limits, security boundaries, and follow-on stages, see [`PHASE3.md`](./PHASE3.md).
 For Phase 4 personalisation, workspace sync, theme settings, workflows, and verification limits, see [`PHASE4.md`](./PHASE4.md).
+For the Phase 5 technical audit, offline browser behavior, security notes, verification, and Android/push limitations, see [`PHASE5.md`](./PHASE5.md).
 
 The app is prepared for Supabase Auth, a row-level-security-protected Supabase table, and Vercel API functions. No project credentials are included in source control.
 
@@ -10,7 +11,7 @@ The app is prepared for Supabase Auth, a row-level-security-protected Supabase t
 1. Create a Supabase project and save its project URL and publishable/anon key.
 2. Create a Gemini API key in Google AI Studio. Keep it private; LifeOS sends relevant chat context to Google to generate replies.
 3. Open **SQL Editor**, run [`supabase/schema.sql`](./supabase/schema.sql).
-4. In **Authentication → URL Configuration**, set the Site URL to your production Vercel URL and add that same URL to the redirect allow list. The default `.vercel.app` address is fine; no custom domain is needed.
+4. In **Authentication → URL Configuration**, set the Site URL to your production Vercel URL and allow the production origin and `/#reset-password` recovery redirect. The default `.vercel.app` address is fine; no custom domain is needed.
 5. To let users create an account with name, email, and password and then sign in without an email or domain, turn off **Confirm email** under **Authentication → Providers → Email**. With this disabled, signup creates the account without an email-confirmation step. If confirmation remains enabled, Supabase will require SMTP delivery before users can sign in.
 6. Copy the project URL and the server-side service-role key. Treat the service-role key as a secret; it bypasses row-level security.
 
@@ -39,8 +40,8 @@ Never put `SUPABASE_SERVICE_ROLE_KEY` in a `VITE_` variable, client code, or a p
 
 - On Android, open the production Vercel URL in Chrome and choose **Install LifeOS** when offered, or use the browser menu and select **Install app** / **Add to Home screen**.
 - On iPhone or iPad, open the URL in Safari, tap **Share**, then **Add to Home Screen**.
-- The PWA caches the app shell and static assets for faster launch. Authentication, user data, and server-backed features require internet access; offline access to saved data is not implemented.
-- To list LifeOS on Google Play, package the deployed PWA as a **Trusted Web Activity (TWA)** with Bubblewrap. Set a permanent Android application ID, generate and safeguard a signing key, publish the matching `/.well-known/assetlinks.json` on the production Vercel domain, build a signed Android App Bundle (`.aab`), then test it in Play Console before production release. The Play Store app will still use the hosted LifeOS service; offline editing and sync would need additional implementation.
+- The PWA caches the app shell and static assets. After an authenticated workspace has been opened once, LifeOS keeps a user-scoped IndexedDB copy for offline viewing and editing. Server AI, account, and cross-device sync features require internet access. Local cache and conflict behavior are documented in [`PHASE5.md`](./PHASE5.md).
+- This repository does not currently contain an Expo/React Native application. A PWA Trusted Web Activity can be packaged with Bubblewrap, but it is not a native Expo app and does not provide Android push support. See [`PHASE5.md`](./PHASE5.md) for Android release prerequisites.
 - Use Capacitor instead of a TWA only if you later need deeper native Android integrations.
 
 ## Data and migration notes

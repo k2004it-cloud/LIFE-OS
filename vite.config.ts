@@ -10,7 +10,7 @@ export default defineConfig(() => {
       react(),
       tailwindcss(),
       VitePWA({
-        registerType: 'autoUpdate',
+        registerType: 'prompt',
         includeAssets: ['pwa-192.png', 'pwa-512.png', 'apple-touch-icon.png', 'lifeos-logo.svg', 'lifeos-background-high-quality.webp'],
         manifest: {
           name: 'LifeOS - Live Smarter. Achieve More.',
@@ -30,6 +30,10 @@ export default defineConfig(() => {
         workbox: {
           globPatterns: ['**/*.{js,css,html,ico,png,svg,webp}'],
           globIgnores: ['**/assets/aistudio/image_7bce2911.png'],
+          cleanupOutdatedCaches: true,
+          clientsClaim: true,
+          navigateFallback: '/index.html',
+          navigateFallbackDenylist: [/^\/api\//],
         },
       }),
     ],

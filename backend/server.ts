@@ -35,7 +35,10 @@ app.post('/api/ai/chat', async (request, response) => {
     const state = await getUserState(userId);
     response.json({ answer: await getLifeOsAnswer(state, message) });
   } catch (error) {
-    console.error('LifeOS AI request failed:', error);
+    console.error('LifeOS AI request failed:', {
+      name: error instanceof Error ? error.name : 'UnknownError',
+      statusCode: error instanceof AIServiceError ? error.statusCode : undefined,
+    });
     const statusCode = error instanceof AIServiceError
       ? error.statusCode
       : error instanceof AuthenticationError

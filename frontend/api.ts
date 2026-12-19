@@ -13,19 +13,32 @@ export type RegistrationResult =
   | { kind: 'created' }
   | { kind: 'confirmation-required' };
 
+let supabaseClient: SupabaseClient | null = null;
+
 function getClient(): SupabaseClient {
+  if (supabaseClient) return supabaseClient;
   const url = import.meta.env.VITE_SUPABASE_URL;
   const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
   if (!url || !anonKey) {
     throw new Error('Supabase is not configured yet. Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY to your environment.');
   }
-  return createClient(url, anonKey, {
+  supabaseClient = createClient(url, anonKey, {
     auth: {
       autoRefreshToken: true,
       detectSessionInUrl: true,
       persistSession: true,
     },
   });
+  return supabaseClient;
+}
+
+export function subscribeToAuthChanges(listener: (signedIn: boolean, accessToken?: string, event?: string) => void): () => void {
+  const { data: { subscription } } = getClient().auth.onAuthStateChange((event, session) => {
+    if (event === 'SIGNED_OUT') listener(false);
+    if (event === 'PASSWORD_RECOVERY' && session?.access_token) listener(true, session.access_token, event);
+    if ((event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') && session?.access_token) listener(true, session.access_token, event);
+  });
+  return () => subscription.unsubscribe();
 }
 
 function mapUser(user: User): AuthUser {
@@ -75,6 +88,17 @@ export async function register(
   return { kind: 'created' };
 }
 
+export async function requestPasswordReset(email: string): Promise<void> {
+  const { error } = await getClient().auth.resetPasswordForEmail(email.trim(), { redirectTo: `${window.location.origin}/#reset-password` });
+  if (error) throw error;
+}
+
+export async function updateAccountPassword(password: string): Promise<void> {
+  if (password.length < 8) throw new Error('Use at least 8 characters for your new password.');
+  const { error } = await getClient().auth.updateUser({ password });
+  if (error) throw error;
+}
+
 export async function login(email: string, password: string) {
   const { data, error } = await getClient().auth.signInWithPassword({ email, password });
   if (error) throw error;
@@ -82,20 +106,25 @@ export async function login(email: string, password: string) {
 }
 
 export async function logout(_token: string) {
+  await getCurrentSession(_token);
   const { error } = await getClient().auth.signOut();
   if (error) throw error;
 }
 
-async function getCurrentSession() {
+async function getCurrentSession(expectedToken?: string) {
   const { data, error } = await getClient().auth.getSession();
   if (error) throw error;
   if (!data.session) throw new Error('Your session has expired. Please sign in again.');
+  if (expectedToken && expectedToken !== data.session.access_token) {
+    const { data: expected, error: tokenError } = await getClient().auth.getUser(expectedToken);
+    if (tokenError || expected.user?.id !== data.session.user.id) throw new Error('The signed-in account changed. Reload LifeOS before continuing.');
+  }
   return data.session;
 }
 
 export async function getState(_token: string): Promise<{ state: WorkspaceState; revision: string | null }> {
   const client = getClient();
-  const session = await getCurrentSession();
+  const session = await getCurrentSession(_token);
   const { data, error } = await client
     .from('lifeos_user_data')
     .select('state, updated_at')
@@ -112,7 +141,7 @@ export class WorkspaceConflictError extends Error {
 
 export async function saveState<T>(_token: string, state: T, expectedRevision: string | null): Promise<string> {
   const client = getClient();
-  const session = await getCurrentSession();
+  const session = await getCurrentSession(_token);
   const currentTime = Date.now();
   const previousTime = expectedRevision ? Date.parse(expectedRevision) : 0;
   const updatedAt = new Date(Math.max(currentTime, Number.isFinite(previousTime) ? previousTime + 1 : 0)).toISOString();
@@ -129,7 +158,7 @@ export async function saveState<T>(_token: string, state: T, expectedRevision: s
 }
 
 export async function aiChat(_token: string, message: string): Promise<{ answer: string }> {
-  const session = await getCurrentSession();
+  const session = await getCurrentSession(_token);
   const response = await fetch('/api/ai/chat', {
     method: 'POST',
     headers: {
@@ -146,7 +175,7 @@ export async function aiChat(_token: string, message: string): Promise<{ answer:
 }
 
 export async function deleteAccount(_token: string): Promise<void> {
-  const session = await getCurrentSession();
+  const session = await getCurrentSession(_token);
   const response = await fetch('/api/account/delete', {
     method: 'POST',
     headers: { Authorization: `Bearer ${session.access_token}` },
