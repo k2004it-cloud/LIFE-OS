@@ -26,11 +26,12 @@ interface PersonalizationCenterProps {
   onDeleteAccount: () => Promise<void>;
   onAiToggle: (enabled: boolean) => void;
   aiEnabled: boolean;
+  searchQuery?: string;
 }
 
 function makeId(prefix: string) { return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`; }
 
-export function PersonalizationCenter({ value, onSave, onExport, onClearOfflineCopy, onDeleteAccount, onAiToggle, aiEnabled }: PersonalizationCenterProps) {
+export function PersonalizationCenter({ value, onSave, onExport, onClearOfflineCopy, onDeleteAccount, onAiToggle, aiEnabled, searchQuery = '' }: PersonalizationCenterProps) {
   const [draft, setDraft] = useState(value);
   const [layoutName, setLayoutName] = useState('');
   const [modeName, setModeName] = useState('');
@@ -42,6 +43,7 @@ export function PersonalizationCenter({ value, onSave, onExport, onClearOfflineC
   const [deleteError, setDeleteError] = useState('');
   const [savedMessage, setSavedMessage] = useState('');
   const [draggedWidget, setDraggedWidget] = useState<DashboardWidgetId | null>(null);
+  const isDirty = JSON.stringify(draft) !== JSON.stringify(value);
 
   useEffect(() => setDraft(value), [value]);
 
@@ -130,7 +132,7 @@ export function PersonalizationCenter({ value, onSave, onExport, onClearOfflineC
     ...(habitSuggestion ? [{ id: 'habits-widget', widget: 'habits' as const, title: 'You regularly check Habits. Keep habit tracking on this dashboard?' }] : []),
   ].filter((item) => !draft.dismissedSuggestions.includes(item.id)), [draft.dismissedSuggestions, financeSuggestion, habitSuggestion]);
 
-  const save = () => { onSave(draft); setSavedMessage('Personalisation saved to your LifeOS account.'); window.setTimeout(() => setSavedMessage(''), 3500); };
+  const save = () => { if (!isDirty) { setSavedMessage('There are no personalisation changes to save.'); return; } onSave(draft); setSavedMessage('Personalisation saved to your LifeOS account.'); window.setTimeout(() => setSavedMessage(''), 3500); };
   const restoreDefaults = () => {
     if (window.confirm('Restore the default dashboard layouts, life modes, themes, and preferences? Your tasks, events, habits, goals, notes, and workflows will remain.')) {
       const defaults = createDefaultPersonalization();
@@ -152,7 +154,7 @@ export function PersonalizationCenter({ value, onSave, onExport, onClearOfflineC
 
   return (
     <div className="personalization-center">
-      <PanelSection title="Life modes" description="Modes change your dashboard and visible navigation. Your underlying records stay shared." >
+      <PanelSection title="Life modes" description={`Active: ${activeMode.name}. Modes change your dashboard and navigation; your records stay shared.`} searchQuery={searchQuery} keywords="mode navigation">
         <div className="mode-selector" role="group" aria-label="Choose a life mode">
           {draft.modes.map((mode) => <button type="button" key={mode.id} className={mode.id === activeMode.id ? 'selected' : ''} onClick={() => selectMode(mode.id)} aria-pressed={mode.id === activeMode.id}>{mode.name}</button>)}
         </div>
@@ -162,7 +164,7 @@ export function PersonalizationCenter({ value, onSave, onExport, onClearOfflineC
         </div>
       </PanelSection>
 
-      <PanelSection title="Dashboard layouts" description="Save different arrangements for each life mode. Reorder with the arrows or drag a row. Keyboard controls work on every widget.">
+      <PanelSection title="Dashboard layouts" description={`Active: ${activeLayout.name}. Reorder widgets or change their size and visibility.`} searchQuery={searchQuery} keywords="widget dashboard layout">
         <div className="layout-toolbar"><label>Active layout<select value={activeLayout.id} onChange={(event) => {
           const layout = draft.layouts.find((item) => item.id === event.target.value);
           if (layout) setDraft((previous) => ({ ...previous, activeLayoutId: layout.id, modes: previous.modes.map((mode) => mode.id === activeMode.id ? { ...mode, layoutId: layout.id } : mode) }));
@@ -187,12 +189,12 @@ export function PersonalizationCenter({ value, onSave, onExport, onClearOfflineC
         </div>
       </PanelSection>
 
-      <PanelSection title="Quick actions" description="Choose and order the shortcuts shown on your dashboard.">
+      <PanelSection title="Quick actions" description={`Active: ${activeMode.quickActions.map((id) => actionLabels[id]).slice(0, 3).join(', ') || 'none'}. Choose and order dashboard shortcuts.`} searchQuery={searchQuery} keywords="shortcut actions">
         <div className="layout-widget-list">{activeMode.quickActions.map((id, index) => <div className="layout-widget-row" key={id}><span className="widget-drag-grip">{index + 1}</span><strong>{actionLabels[id]}</strong><button type="button" aria-label={`Remove ${actionLabels[id]}`} onClick={() => updateActiveMode((mode) => ({ ...mode, quickActions: mode.quickActions.filter((action) => action !== id) }))}><EyeOff size={16} /></button><button type="button" aria-label={`Move ${actionLabels[id]} up`} disabled={index === 0} onClick={() => updateActiveMode((mode) => { const next = [...mode.quickActions]; [next[index - 1], next[index]] = [next[index], next[index - 1]]; return { ...mode, quickActions: next }; })}><ArrowUp size={16} /></button><button type="button" aria-label={`Move ${actionLabels[id]} down`} disabled={index === activeMode.quickActions.length - 1} onClick={() => updateActiveMode((mode) => { const next = [...mode.quickActions]; [next[index + 1], next[index]] = [next[index], next[index + 1]]; return { ...mode, quickActions: next }; })}><ArrowDown size={16} /></button></div>)}</div>
         <div className="preference-check-grid">{(Object.keys(actionLabels) as QuickActionId[]).filter((id) => !activeMode.quickActions.includes(id)).map((id) => <button type="button" className="add-preference-chip" key={id} onClick={() => updateActiveMode((mode) => ({ ...mode, quickActions: [...mode.quickActions, id] }))}><Plus size={13} />{actionLabels[id]}</button>)}</div>
       </PanelSection>
 
-      <PanelSection title="Theme and display" description="Preview appearance changes before saving. Preset accents are selected to remain readable on LifeOS surfaces.">
+      <PanelSection title="Theme and display" description={`${draft.theme.mode === 'system' ? 'System default' : draft.theme.mode === 'dark' ? 'Dark theme' : 'Light theme'} · ${draft.theme.density} density · ${draft.theme.textSize} text.`} searchQuery={searchQuery} keywords="appearance theme colour color animation density text size background">
         <div className="theme-controls-grid">
           <label>Appearance<select value={draft.theme.mode} onChange={(event) => setDraft((previous) => ({ ...previous, theme: { ...previous.theme, mode: event.target.value as typeof previous.theme.mode } }))}><option value="dark">Dark</option><option value="light">Light</option><option value="system">System default</option></select></label>
           <label>Accent colour<input type="color" value={draft.theme.accentColor} onChange={(event) => setDraft((previous) => ({ ...previous, theme: { ...previous.theme, accentColor: event.target.value } }))} /></label>
@@ -204,7 +206,7 @@ export function PersonalizationCenter({ value, onSave, onExport, onClearOfflineC
         <div className="theme-preview" data-preview-theme={draft.theme.mode} style={{ '--preview-accent': draft.theme.accentColor } as CSSProperties}><span>LifeOS preview</span><strong>Today, at your pace</strong><button type="button">Sample action</button></div>
       </PanelSection>
 
-      <PanelSection title="General and planning preferences" description="These options are saved to your account and applied to dates, reminders, and calendar planning.">
+      <PanelSection title="General and planning preferences" description={`${draft.general.timeZone} · Dates, reminders, and calendar planning preferences.`} searchQuery={searchQuery} keywords="timezone time zone date format week start reminder calendar">
         <div className="theme-controls-grid">
           <label>Workspace time zone<select value={draft.general.timeZone} onChange={(event) => setDraft((previous) => ({ ...previous, general: { ...previous.general, timeZone: event.target.value } }))}>{[['Africa/Nairobi', 'East Africa (Nairobi)'], ['UTC', 'UTC'], ['Europe/London', 'London'], ['America/New_York', 'New York'], ['Asia/Kolkata', 'Kolkata']].map(([zone, name]) => <option value={zone} key={zone}>{name}</option>)}</select></label>
           <label>Date format<select value={draft.general.dateFormat} onChange={(event) => setDraft((previous) => ({ ...previous, general: { ...previous.general, dateFormat: event.target.value as typeof previous.general.dateFormat } }))}><option value="en-KE">19 Dec 2026</option><option value="en-US">Dec 19, 2026</option><option value="iso">2026-12-19</option></select></label>
@@ -220,7 +222,7 @@ export function PersonalizationCenter({ value, onSave, onExport, onClearOfflineC
         <div className="preference-check-grid">{['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((day, index) => <label key={day}><input type="checkbox" checked={draft.general.workingDays.includes((index + 1) % 7)} onChange={(event) => setDraft((previous) => ({ ...previous, general: { ...previous.general, workingDays: event.target.checked ? [...new Set([...previous.general.workingDays, (index + 1) % 7])] : previous.general.workingDays.filter((item) => item !== (index + 1) % 7) } }))} />{day}</label>)}</div>
       </PanelSection>
 
-      <PanelSection title="Productivity preferences" description="Set planning limits and focus rhythms. LifeOS uses these as guidance for your dashboard and planning, without changing your records.">
+      <PanelSection title="Productivity preferences" description={`${draft.general.dailyTaskLimit} tasks per day · ${draft.general.focusMinutes} minute focus · ${draft.general.breakMinutes} minute break.`} searchQuery={searchQuery} keywords="focus planning limits workload breaks">
         <div className="theme-controls-grid">
           <label>Daily task target<input type="number" min={1} max={50} value={draft.general.dailyTaskLimit} onChange={(event) => setDraft((previous) => ({ ...previous, general: { ...previous.general, dailyTaskLimit: Math.min(50, Math.max(1, Number(event.target.value) || 1)) } }))} /></label>
           <label>Reminder interval<select value={draft.general.reminderIntervalMinutes} onChange={(event) => setDraft((previous) => ({ ...previous, general: { ...previous.general, reminderIntervalMinutes: Number(event.target.value) } }))}>{[5, 10, 15, 30, 60].map((minutes) => <option key={minutes} value={minutes}>{minutes} minutes</option>)}</select></label>
@@ -231,30 +233,35 @@ export function PersonalizationCenter({ value, onSave, onExport, onClearOfflineC
         </div>
       </PanelSection>
 
-      <PanelSection title="Adaptive suggestions" description="Suggestions appear only after repeated module use. LifeOS will not rearrange your dashboard without your approval.">
+      <PanelSection title="Adaptive suggestions" description="Suggestions appear after repeated module use. LifeOS will not rearrange your dashboard without approval." searchQuery={searchQuery} keywords="ai recommendation intelligence">
         {suggestions.length ? suggestions.map((suggestion) => <div className="adaptive-suggestion" key={suggestion.id}><p>{suggestion.title}</p><button type="button" onClick={() => { acceptSuggestion(suggestion.widget); setDraft((previous) => ({ ...previous, dismissedSuggestions: [...previous.dismissedSuggestions, suggestion.id] })); }}>Add widget</button><button type="button" onClick={() => setDraft((previous) => ({ ...previous, dismissedSuggestions: [...previous.dismissedSuggestions, suggestion.id] }))}>Dismiss</button></div>) : <p className="personalization-empty">No suggestions yet. Use a module several times and LifeOS may suggest a matching dashboard widget.</p>}
         <p className="privacy-note">AI assistant: <strong>{aiEnabled ? 'enabled' : 'disabled'}</strong>. Relevant workspace context is used only when you start a conversation.</p><label className="toggle-preference"><span>Allow AI assistant personalisation</span><input type="checkbox" checked={aiEnabled} onChange={(event) => onAiToggle(event.target.checked)} /></label>
       </PanelSection>
 
-      <PanelSection title="Personal workflows" description="Build routines from LifeOS module steps. Scheduled workflows create a reminder; they never edit records automatically.">
+      <PanelSection title="Personal workflows" description={`${draft.workflows.length} saved routine${draft.workflows.length === 1 ? '' : 's'}. Scheduled workflows create reminders; they never edit records automatically.`} searchQuery={searchQuery} keywords="routine schedule reminder workflow">
         <form className="inline-create-row workflow-create-form" onSubmit={addWorkflow}><label className="sr-only" htmlFor="workflow-template">Workflow template</label><select id="workflow-template" value={workflowTemplate} onChange={(event) => setWorkflowTemplate(event.target.value)}><option value="morning">Morning routine</option><option value="weekly">Weekly planning</option><option value="finance">Finance review</option><option value="study">Study routine</option><option value="custom">Custom steps</option></select><label className="sr-only" htmlFor="workflow-name">Workflow name</label><input id="workflow-name" value={workflowName} maxLength={60} onChange={(event) => setWorkflowName(event.target.value)} placeholder="Name your workflow" /><button type="submit" disabled={!workflowName.trim()}><Plus size={15} /> Create workflow</button></form>
         {draft.workflows.length ? <div className="workflow-list">{draft.workflows.map((workflow) => <WorkflowEditor key={workflow.id} workflow={workflow} update={(transform) => updateWorkflow(workflow.id, transform)} remove={() => setDraft((previous) => ({ ...previous, workflows: previous.workflows.filter((item) => item.id !== workflow.id) }))} onNavigate={(destination) => window.dispatchEvent(new CustomEvent('lifeos:navigate', { detail: destination }))} />)}</div> : <p className="personalization-empty">No workflows yet. Choose a template to create a routine.</p>}
       </PanelSection>
 
-      <PanelSection title="Privacy and your account" description="Personalisation is stored in this signed-in user’s LifeOS workspace. No connected external accounts are configured.">
-        <p className="privacy-note">This browser keeps a local IndexedDB copy of your workspace for offline use. It is scoped to this browser profile and is not encrypted separately from the browser’s own storage.</p>
+      <PanelSection title="Privacy and your account" description="Export your records, manage this device’s offline copy, or review account actions." searchQuery={searchQuery} keywords="privacy account export offline copy delete data storage">
+        <p className="privacy-note">LifeOS syncs workspace data to your signed-in account when online and keeps a local IndexedDB copy for offline use. That copy belongs to this browser profile and uses the browser’s own storage protections.</p>
         <div className="privacy-actions"><button type="button" onClick={onExport}>Export my LifeOS data</button><button type="button" onClick={onClearOfflineCopy}>Clear this device’s offline copy</button><button type="button" className="delete-account-button" onClick={() => { setDeleteOpen(true); setDeleteConfirmation(''); setDeleteError(''); }}>Delete account and data</button></div>
       </PanelSection>
 
-      <div className="personalization-savebar"><span role="status">{savedMessage || 'Changes are a preview until you save.'}</span><button type="button" onClick={() => setDraft(value)}><X size={15} /> Cancel</button><button type="button" onClick={restoreDefaults}><RotateCcw size={15} /> Restore defaults</button><button type="button" className="primary-action" onClick={save}><Save size={15} /> Save personalisation</button></div>
+      <div className="personalization-savebar"><span role="status">{savedMessage || (isDirty ? 'Unsaved changes. Save to apply them to your workspace.' : 'All personalisation changes are saved.')}</span><button type="button" onClick={() => { setDraft(value); setSavedMessage('Unsaved changes discarded.'); }} disabled={!isDirty}><X size={15} /> Cancel</button><button type="button" onClick={restoreDefaults}> <RotateCcw size={15} /> Restore defaults</button><button type="button" className="primary-action" onClick={save} disabled={!isDirty}><Save size={15} /> Save personalisation</button></div>
 
       {deleteOpen && <div className="delete-confirm-backdrop" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && !deleteBusy && setDeleteOpen(false)}><section role="dialog" aria-modal="true" aria-labelledby="delete-account-heading" className="delete-confirm-dialog"><h2 id="delete-account-heading">Delete your LifeOS account?</h2><p>This permanently deletes your account and its saved workspace. Export your data first if you need a copy. This cannot be undone.</p><label>Type DELETE to confirm<input autoFocus value={deleteConfirmation} onChange={(event) => setDeleteConfirmation(event.target.value)} /></label>{deleteError && <p role="alert" className="delete-error">{deleteError}</p>}<div><button type="button" onClick={() => setDeleteOpen(false)} disabled={deleteBusy}>Cancel</button><button type="button" className="delete-account-button" onClick={() => void handleDeleteAccount()} disabled={deleteConfirmation !== 'DELETE' || deleteBusy}>{deleteBusy ? 'Deleting…' : 'Delete account permanently'}</button></div></section></div>}
     </div>
   );
 }
 
-function PanelSection({ title, description, children }: { title: string; description: string; children: ReactNode }) {
+function PanelSection({ title, description, children, searchQuery = '', keywords = '' }: { title: string; description: string; children: ReactNode; searchQuery?: string; keywords?: string }) {
+  const query = searchQuery.trim().toLowerCase();
+  const searchable = `${title} ${description} ${keywords}`.toLowerCase();
+  const matches = !query || query.split(/\s+/).every((word) => searchable.includes(word));
   const [open, setOpen] = useState(title === 'Life modes' || title === 'Dashboard layouts');
+  useEffect(() => { if (query && matches) setOpen(true); }, [query, matches]);
+  if (!matches) return null;
   return <details className="personalization-section" open={open} onToggle={(event) => setOpen(event.currentTarget.open)}><summary><span><strong>{title}</strong><small>{description}</small></span><ChevronDown size={18} aria-hidden="true" /></summary><div className="personalization-section-content">{children}</div></details>;
 }
 

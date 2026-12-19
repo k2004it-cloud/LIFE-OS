@@ -1398,8 +1398,35 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .personalization-section[open] > summary > svg { transform: rotate(180deg); }
 .personalization-section-content { margin-top: 14px; }
 .settings-disclosure { margin: 12px 0; padding: 12px 14px; border: 1px solid var(--panel-border); border-radius: 10px; background: var(--panel-bg); }
+.settings-disclosure[hidden], #profile-settings[hidden] { display: none; }
 .settings-disclosure > summary { cursor: pointer; font-weight: 700; color: inherit; }
 .settings-disclosure[open] > summary { margin-bottom: 12px; }
+.settings-search { display: flex; align-items: center; gap: 10px; max-width: 720px; min-height: 44px; margin: 0 0 12px; padding: 0 12px; border: 1px solid var(--panel-border); border-radius: 10px; color: var(--muted); background: var(--panel-bg); }
+.settings-search input { flex: 1; min-width: 0; border: 0; outline: 0; color: inherit; background: transparent; font: inherit; }
+.settings-search input::placeholder { color: var(--muted); opacity: .8; }
+.settings-search kbd { padding: 3px 6px; border: 1px solid var(--panel-border); border-radius: 5px; font-size: 10px; white-space: nowrap; }
+.settings-search-hint, .settings-search-empty { margin: 0 0 14px; color: var(--muted); font-size: 12px; line-height: 1.5; }
+.settings-search-empty { padding: 10px 12px; border: 1px dashed var(--panel-border); border-radius: 9px; }
+.setup-guide { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px 18px; margin: 0 0 16px; padding: 16px; overflow: hidden; border: 1px solid rgba(59, 130, 246, .38); border-radius: 12px; background: linear-gradient(120deg, rgba(37, 99, 235, .15), rgba(14, 165, 233, .06)); }
+.first-run-card { display: grid; justify-items: start; gap: 7px; margin: 0 0 16px; padding: 18px; border: 1px solid rgba(59, 130, 246, .38); border-radius: 12px; background: linear-gradient(120deg, rgba(37, 99, 235, .15), rgba(14, 165, 233, .06)); }
+.first-run-card h2, .first-run-card p { margin: 0; }
+.first-run-card h2 { font: 600 20px 'Outfit', sans-serif; }
+.first-run-card p { max-width: 720px; color: var(--muted); font-size: 13px; line-height: 1.55; }
+.first-run-card > button { display: inline-flex; align-items: center; gap: 8px; min-height: 38px; margin-top: 5px; padding: 8px 12px; border: 1px solid #2563eb; border-radius: 8px; color: white; background: #2563eb; font-size: 12px; font-weight: 700; }
+.setup-guide h3 { margin: 4px 0; font-size: 16px; }
+.setup-guide p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
+.setup-guide-step { color: var(--lifeos-accent, #38bdf8); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; }
+.setup-guide-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 7px; }
+.setup-guide-actions > button:not(.text-action) { min-height: 36px; padding: 7px 11px; border: 1px solid var(--panel-border); border-radius: 8px; color: inherit; background: var(--panel-bg); font-size: 12px; font-weight: 700; }
+.setup-guide-actions > button:first-child { color: white; border-color: #2563eb; background: #2563eb; }
+.setup-guide-progress { grid-column: 1 / -1; height: 4px; overflow: hidden; border-radius: 99px; background: rgba(127, 148, 181, .2); }
+.setup-guide-progress i { display: block; height: 100%; border-radius: inherit; background: #3b82f6; transition: width .2s ease; }
+.profile-save-feedback.is-unsaved { border-color: rgba(245, 158, 11, .36); color: #fcd34d; background: rgba(120, 53, 15, .18); }
+.profile-save-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+.profile-save-actions .profile-save-button { display: inline-flex; align-items: center; gap: 7px; margin: 0; }
+.profile-cancel-button { min-height: 38px; padding: 8px 12px; border: 1px solid var(--panel-border); border-radius: 9px; color: inherit; background: transparent; font-size: 12px; font-weight: 700; }
+.profile-save-actions button:disabled { opacity: .48; cursor: not-allowed; }
+@media (max-width: 680px) { .setup-guide { grid-template-columns: minmax(0, 1fr); } .setup-guide-actions { justify-content: flex-start; } .personalization-savebar { align-items: stretch; } .personalization-savebar span { flex-basis: 100%; } }
 .starter-ideas { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; margin: 0 0 12px; }
 .starter-ideas > span { color: #64748b; font-size: 12px; font-weight: 700; }
 .starter-ideas button { padding: 6px 10px; border: 1px solid #cbd5e1; border-radius: 999px; color: #334155; background: #f8fafc; font-size: 12px; cursor: pointer; }
@@ -1431,6 +1458,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .personalization-savebar { position: static; justify-content: flex-end; padding: 10px; border: 1px solid var(--panel-border); border-radius: 10px; background: #071126; }
 .personalization-savebar span { flex: 1; color: var(--muted); font-size: 12px; }
 .personalization-savebar button { display: flex; align-items: center; gap: 6px; padding: 8px 10px; border: 1px solid var(--panel-border); border-radius: 7px; color: inherit; background: transparent; }
+.personalization-savebar button:disabled { opacity: .45; cursor: not-allowed; }
 .workflow-card { display: grid; gap: 10px; padding: 12px; border: 1px solid var(--panel-border); border-radius: 10px; }
 .workflow-card-heading { display: flex; align-items: end; gap: 8px; }
 .workflow-card-heading > label { flex: 1; }
@@ -1468,12 +1496,19 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 :root[data-lifeos-theme="light"] .page-appearance .profile-save-feedback { border-color: #a7f3d0; color: #065f46; background: #ecfdf5; }
 :root[data-lifeos-theme="light"] .personalization-center input:not([type=checkbox]):not([type=color]), :root[data-lifeos-theme="light"] .personalization-center select { color: #18243a; background: #f7f9fc; }
 :root[data-lifeos-theme="light"] .settings-disclosure { background: #fff; }
+:root[data-lifeos-theme="light"] .settings-search { color: #52627b; background: #fff; }
+:root[data-lifeos-theme="light"] .setup-guide { border-color: #bfdbfe; background: linear-gradient(120deg, #eff6ff, #f8fbff); }
+:root[data-lifeos-theme="light"] .first-run-card { border-color: #bfdbfe; background: linear-gradient(120deg, #eff6ff, #f8fbff); }
+:root[data-lifeos-theme="light"] .profile-save-feedback.is-unsaved { border-color: #fde68a; color: #92400e; background: #fffbeb; }
 :root[data-lifeos-theme="system"] { color-scheme: dark; }
 @media (prefers-color-scheme: light) {
   :root[data-lifeos-theme="system"] { color-scheme: light; color: #18243a; background: #eef3fa; }
   :root[data-lifeos-theme="system"] body, :root[data-lifeos-theme="system"] .lifeos-app { color: #18243a; background-color: #eef3fa; background-image: none; }
   :root[data-lifeos-theme="system"] .lifeos-app { --panel-bg: rgba(255,255,255,.94); --panel-border: #cbd6e5; --muted: #52627b; }
   :root[data-lifeos-theme="system"] .dashboard-panel, :root[data-lifeos-theme="system"] .personalization-section { color: #18243a; background: #fff; }
+  :root[data-lifeos-theme="system"] .settings-search { color: #52627b; background: #fff; }
+  :root[data-lifeos-theme="system"] .setup-guide { border-color: #bfdbfe; background: linear-gradient(120deg, #eff6ff, #f8fbff); }
+  :root[data-lifeos-theme="system"] .first-run-card { border-color: #bfdbfe; background: linear-gradient(120deg, #eff6ff, #f8fbff); }
   :root[data-lifeos-theme="system"] .panel-heading h2, :root[data-lifeos-theme="system"] .personalization-section > summary strong { color: #18243a; }
   :root[data-lifeos-theme="system"] .intelligence-settings > label, :root[data-lifeos-theme="system"] .automation-rule-list > label, :root[data-lifeos-theme="system"] .alarm-device-picker, :root[data-lifeos-theme="system"] .alarm-row { border-color: #d5deea; background: #f7f9fc; }
   :root[data-lifeos-theme="system"] .intelligence-settings strong, :root[data-lifeos-theme="system"] .automation-rule-list strong, :root[data-lifeos-theme="system"] .alarm-device-picker strong, :root[data-lifeos-theme="system"] .alarm-row > div strong, :root[data-lifeos-theme="system"] .settings-section-title { color: #18243a; }
