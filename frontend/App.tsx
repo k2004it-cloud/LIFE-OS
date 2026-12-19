@@ -9,6 +9,7 @@ import { ActivityEvent, AutomationExecution, CalendarEvent, FinancialData, Goal,
 import { AuthModal } from './components/AuthModal';
 import { InstallPwaButton } from './components/InstallPwaButton';
 import { PwaLifecycle } from './components/PwaLifecycle';
+import { LifeOSLogo } from './components/LifeOSLogo';
 import { getKenyaClockKey, getKenyaDateKey, setWorkspaceTimePreferences } from './kenyaTime';
 import { getAutomationCandidates, getDueWorkflowReminders } from './data/automation';
 import { clearLocalAlarmSound, clearOfflineWorkspace, isOfflineChangePending, readLocalAlarmSound, readOfflineWorkspace, writeLocalAlarmSound, writeOfflineWorkspace } from './data/offlineStore';
@@ -81,6 +82,8 @@ export default function App() {
   const [isAuthReady, setIsAuthReady] = useState(false);
   const [isLoadingState, setIsLoadingState] = useState(false);
   const [isWorkspaceReady, setIsWorkspaceReady] = useState(false);
+  const [minimumLoadingTimeElapsed, setMinimumLoadingTimeElapsed] = useState(false);
+  const [authNotice, setAuthNotice] = useState('');
   const [isOnline, setIsOnline] = useState(() => typeof navigator === 'undefined' || navigator.onLine);
   const [persistenceError, setPersistenceError] = useState('');
   const [currentTab, setCurrentTab] = useState<NavItem>('Dashboard');
@@ -114,6 +117,10 @@ export default function App() {
   const workspaceRevisionRef = useRef<string | null>(null);
   const saveQueueRef = useRef<Promise<void>>(Promise.resolve());
   const saveGenerationRef = useRef(0);
+  const loadingTimeoutRef = useRef<number | null>(null);
+  const authTokenRef = useRef<string | null>(null);
+  const logoutInFlightRef = useRef<Promise<void> | null>(null);
+  authTokenRef.current = authToken;
   const [hasSyncConflict, setHasSyncConflict] = useState(false);
   const [hasPendingSync, setHasPendingSync] = useState(false);
   const workspaceBaselineRef = useRef('');
@@ -123,6 +130,21 @@ export default function App() {
   const getWorkspaceSnapshot = (): WorkspaceState => ({ tasks, events, habits, goals, finance, profile, intelligence, personalization });
   const currentWorkspaceRef = useRef<WorkspaceState | null>(null);
   currentWorkspaceRef.current = getWorkspaceSnapshot();
+  const shouldShowStartupScreen = !isAuthReady || Boolean(authToken && isLoadingState);
+
+  useEffect(() => {
+    if (!shouldShowStartupScreen) return;
+    setMinimumLoadingTimeElapsed(false);
+    if (loadingTimeoutRef.current !== null) window.clearTimeout(loadingTimeoutRef.current);
+    loadingTimeoutRef.current = window.setTimeout(() => {
+      setMinimumLoadingTimeElapsed(true);
+      loadingTimeoutRef.current = null;
+    }, 2500);
+  }, [shouldShowStartupScreen]);
+
+  useEffect(() => () => {
+    if (loadingTimeoutRef.current !== null) window.clearTimeout(loadingTimeoutRef.current);
+  }, []);
 
   useEffect(() => {
     let current = true;
@@ -991,12 +1013,14 @@ export default function App() {
 
   const completeAuthentication = (token: string, user: AuthUser) => {
     resetWorkspace();
+    setAuthNotice('');
     setIsLoadingState(true);
     setAuthToken(token);
     setAuthUser(user);
   };
 
   const handleLogin = async (email: string, password: string) => {
+    if (logoutInFlightRef.current) await logoutInFlightRef.current.catch(() => undefined);
     const result = await login(email, password);
     completeAuthentication(result.token, result.user);
   };
@@ -1023,14 +1047,90 @@ export default function App() {
         setAuthUser(null);
         setIsLoadingState(false);
         setCurrentTab('Dashboard');
+        setAuthNotice('');
       })
       .catch(() => setPersistenceError('LifeOS could not sign out. Check the connection and try again.'));
   };
 
+  useEffect(() => {
+    if (!authUser?.id || !authTokenRef.current || !isWorkspaceReady || isLoadingState) return;
+    let hasSignedOut = false;
+    let inactivityTimer: number | null = null;
+    const signOutForSecurity = (reason: 'idle' | 'background') => {
+      if (hasSignedOut) return;
+      const token = authTokenRef.current;
+      if (!token) return;
+      hasSignedOut = true;
+      if (inactivityTimer !== null) window.clearTimeout(inactivityTimer);
+
+      const snapshot = currentWorkspaceRef.current;
+      if (snapshot && authUser.id) {
+        const serialized = JSON.stringify(snapshot);
+        const pendingSync = isOfflineChangePending(serialized, workspaceBaselineRef.current, pendingOfflineRef.current);
+        void writeOfflineWorkspace({ userId: authUser.id, state: snapshot, revision: workspaceRevisionRef.current, pendingSync, savedLocallyAt: new Date().toISOString() })
+          .catch(() => setPersistenceError('Your latest changes could not be saved to this browser before sign-out.'));
+      }
+
+      resetWorkspace();
+      setAuthToken(null);
+      setAuthUser(null);
+      setIsLoadingState(false);
+      setCurrentTab('Dashboard');
+      setAuthNotice(reason === 'idle'
+        ? 'You were signed out after 5 minutes without activity. Sign in to continue.'
+        : 'You were signed out when LifeOS moved to the background. Sign in to continue.');
+
+      const signOutRequest = logout(token);
+      logoutInFlightRef.current = signOutRequest;
+      void signOutRequest.catch(() => undefined).finally(() => {
+        if (logoutInFlightRef.current === signOutRequest) logoutInFlightRef.current = null;
+      });
+    };
+    const resetInactivityTimer = () => {
+      if (inactivityTimer !== null) window.clearTimeout(inactivityTimer);
+      inactivityTimer = window.setTimeout(() => signOutForSecurity('idle'), 5 * 60_000);
+    };
+    const handleActivity = () => resetInactivityTimer();
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') signOutForSecurity('background');
+      else resetInactivityTimer();
+    };
+
+    if (document.visibilityState === 'hidden') signOutForSecurity('background');
+    else resetInactivityTimer();
+    document.addEventListener('pointerdown', handleActivity, { passive: true });
+    document.addEventListener('pointermove', handleActivity, { passive: true });
+    document.addEventListener('keydown', handleActivity);
+    document.addEventListener('touchstart', handleActivity, { passive: true });
+    document.addEventListener('wheel', handleActivity, { passive: true });
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => {
+      if (inactivityTimer !== null) window.clearTimeout(inactivityTimer);
+      document.removeEventListener('pointerdown', handleActivity);
+      document.removeEventListener('pointermove', handleActivity);
+      document.removeEventListener('keydown', handleActivity);
+      document.removeEventListener('touchstart', handleActivity);
+      document.removeEventListener('wheel', handleActivity);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, [authUser?.id, isWorkspaceReady, isLoadingState]);
+
   return (
     <>
+      {(shouldShowStartupScreen || !minimumLoadingTimeElapsed) && (
+        <div className="lifeos-startup-overlay" role="status" aria-live="polite">
+          <div className="lifeos-startup-card">
+            <LifeOSLogo size={58} className="lifeos-startup-logo" />
+            <strong>LifeOS</strong>
+            <span>{authToken ? 'Preparing your secure workspace' : 'Preparing your personal workspace'}</span>
+            <div className="lifeos-startup-progress" aria-hidden="true"><i /></div>
+            <small>Personal systems. Clearer days.</small>
+          </div>
+        </div>
+      )}
       <AuthModal
         isOpen={isAuthReady && (!authToken || isPasswordRecovery)}
+        sessionNotice={authNotice}
         onLogin={handleLogin}
         onRegister={handleRegister}
         recoveryMode={isPasswordRecovery}

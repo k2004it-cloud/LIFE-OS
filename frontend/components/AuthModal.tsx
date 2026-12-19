@@ -5,6 +5,7 @@ import { LifeOSLogo } from './LifeOSLogo';
 
 interface AuthModalProps {
   isOpen: boolean;
+  sessionNotice?: string;
   onLogin: (email: string, password: string) => Promise<void>;
   onRegister: (name: string, email: string, password: string, profile: LifeProfile) => Promise<RegistrationResult>;
   recoveryMode?: boolean;
@@ -27,7 +28,7 @@ const emptyProfile: LifeProfile = {
 const createdNotice = 'Account created successfully. Sign in below with your email and password.';
 const confirmationRequiredMessage = 'Supabase still requires email confirmation. Disable Confirm email under Authentication > Providers > Email to use signup without SMTP, then sign in.';
 
-export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onLogin, onRegister, recoveryMode = false, onRequestPasswordReset, onUpdatePassword, onPasswordRecoveryComplete }) => {
+export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, sessionNotice = '', onLogin, onRegister, recoveryMode = false, onRequestPasswordReset, onUpdatePassword, onPasswordRecoveryComplete }) => {
   const [mode, setMode] = useState<'login' | 'register' | 'reset-request' | 'set-password'>('login');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -115,7 +116,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onLogin, onRegiste
           {mode !== 'reset-request' && <label className="block text-xs font-bold text-slate-600">{mode === 'set-password' ? 'New password' : 'Password'}<input type="password" className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} minLength={8} required /></label>}
 
           {error && <p role="alert" className="rounded-lg bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700">{error}</p>}
-          {notice && <p role="status" className="rounded-lg bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800">{notice}</p>}
+          {(notice || sessionNotice) && <p role="status" className="rounded-lg bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800">{notice || sessionNotice}</p>}
           <button type="submit" disabled={busy} className="w-full rounded-xl bg-blue-600 px-4 py-3 text-sm font-bold text-white disabled:opacity-50">
             {busy ? 'Please wait...' : mode === 'set-password' ? 'Save new password' : mode === 'reset-request' ? 'Send reset link' : mode === 'login' ? 'Sign in' : 'Create account'}
           </button>

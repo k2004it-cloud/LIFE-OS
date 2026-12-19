@@ -1501,3 +1501,15 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 :root[data-lifeos-theme="light"] .pwa-lifecycle-banner { color: #18243a; background: white; }
 @media (max-width: 640px) { .pwa-lifecycle-banner { align-items: flex-start; flex-direction: column; } }
 .app-loading-screen { min-height: 60vh; display: grid; place-items: center; color: #a9b8d1; font-size: 14px; }
+.lifeos-startup-overlay { position: fixed; inset: 0; z-index: 140; display: grid; place-items: center; padding: 24px; color: #edf5ff; background: radial-gradient(ellipse at 50% 42%, rgba(19, 61, 111, .52), transparent 34%), linear-gradient(145deg, #050b1b, #0a1530 56%, #07101f); animation: startup-fade-in 260ms ease-out both; }
+.lifeos-startup-card { display: grid; justify-items: center; width: min(380px, 100%); gap: 12px; padding: 34px 28px 28px; border: 1px solid rgba(100, 161, 239, .22); border-radius: 24px; background: linear-gradient(145deg, rgba(17, 37, 70, .7), rgba(7, 16, 34, .76)); box-shadow: 0 24px 90px rgba(0, 0, 0, .42), inset 0 1px 0 rgba(255, 255, 255, .06); backdrop-filter: blur(18px); text-align: center; }
+.lifeos-startup-logo { filter: drop-shadow(0 0 22px rgba(35, 180, 255, .36)); animation: startup-logo-glow 2s ease-in-out infinite alternate; }
+.lifeos-startup-card > strong { color: #f1f7ff; font: 700 28px/1 'Outfit', sans-serif; letter-spacing: -.04em; }
+.lifeos-startup-card > span { color: #a9bfdc; font-size: 13px; }
+.lifeos-startup-progress { position: relative; width: min(230px, 100%); height: 4px; margin-top: 8px; overflow: hidden; border-radius: 999px; background: rgba(143, 172, 215, .16); }
+.lifeos-startup-progress i { position: absolute; inset: 0 auto 0 -45%; width: 45%; border-radius: inherit; background: linear-gradient(90deg, #1889ff, #47dcff); box-shadow: 0 0 16px rgba(42, 183, 255, .75); animation: startup-progress 1.2s ease-in-out infinite; }
+.lifeos-startup-card > small { color: #7388a9; font-size: 10px; letter-spacing: .08em; }
+@keyframes startup-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes startup-logo-glow { from { transform: scale(.98); } to { transform: scale(1.04); } }
+@keyframes startup-progress { from { transform: translateX(0); } to { transform: translateX(325%); } }
+@media (prefers-reduced-motion: reduce) { .lifeos-startup-overlay, .lifeos-startup-logo, .lifeos-startup-progress i { animation: none; } .lifeos-startup-progress i { left: 0; width: 100%; } }
