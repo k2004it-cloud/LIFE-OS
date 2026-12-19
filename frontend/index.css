@@ -616,14 +616,24 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .urgent-reminder-toast button { padding: 7px 9px; border: 1px solid rgba(65, 156, 255, 0.48); border-radius: 6px; color: #fff; background: #0878ed; font-size: 9px; font-weight: 600; cursor: pointer; }
 .urgent-reminder-toast button.urgent-reminder-dismiss { border-color: rgba(151, 169, 200, 0.3); color: #bcc9df; background: transparent; }
 
-/* The View All dialogs use a light surface regardless of the workspace theme. */
-.lifeos-view-modal-dialog { width: min(760px, calc(100vw - 32px)); max-height: min(88dvh, calc(100dvh - 32px)); color: #1e293b; }
-.lifeos-view-modal-content { min-width: 0; color: #334155; }
-.lifeos-view-modal-content input:not([type="checkbox"]):not([type="radio"]), .lifeos-view-modal-content select, .lifeos-view-modal-content textarea { min-width: 0; min-height: 42px; border-color: #cbd5e1; color: #1e293b; background-color: #fff; }
-.lifeos-view-modal-content input::placeholder, .lifeos-view-modal-content textarea::placeholder { color: #64748b; opacity: 1; }
-.lifeos-view-modal-content input:disabled, .lifeos-view-modal-content select:disabled, .lifeos-view-modal-content textarea:disabled { color: #64748b; background-color: #f1f5f9; }
-.lifeos-view-modal-content input[type="checkbox"] { accent-color: #2563eb; }
-.lifeos-view-modal-content select option { color: #1e293b; background: #fff; }
+/* View All dialogs follow the workspace theme, including their nested forms. */
+.lifeos-view-modal-dialog { --view-modal-surface: #101d36; --view-modal-header: #142440; --view-modal-input: #0b1730; --view-modal-text: #e8effa; --view-modal-muted: #aabbd4; --view-modal-border: #314563; width: min(760px, calc(100vw - 32px)); max-height: min(88dvh, calc(100dvh - 32px)); border-color: var(--view-modal-border); color: var(--view-modal-text); background: var(--view-modal-surface); color-scheme: dark; }
+.lifeos-view-modal-header { border-color: var(--view-modal-border); color: var(--view-modal-text); background: var(--view-modal-header); }
+.lifeos-view-modal-header h3 { color: var(--view-modal-text) !important; }
+.lifeos-view-modal-header button { color: var(--view-modal-muted); }
+.lifeos-view-modal-content { min-width: 0; color: var(--view-modal-text); }
+.lifeos-view-modal-content [class~="text-slate-900"], .lifeos-view-modal-content [class~="text-slate-800"], .lifeos-view-modal-content [class~="text-slate-700"] { color: var(--view-modal-text) !important; }
+.lifeos-view-modal-content [class~="text-slate-600"], .lifeos-view-modal-content [class~="text-slate-500"], .lifeos-view-modal-content [class~="text-slate-400"], .lifeos-view-modal-content [class~="text-slate-300"] { color: var(--view-modal-muted) !important; }
+.lifeos-view-modal-content [class~="bg-white"], .lifeos-view-modal-content [class~="bg-slate-50"], .lifeos-view-modal-content [class~="bg-slate-50/50"], .lifeos-view-modal-content [class~="bg-slate-50/70"] { border-color: var(--view-modal-border); background-color: var(--view-modal-input); }
+.lifeos-view-modal-content [class~="border-slate-100"], .lifeos-view-modal-content [class~="border-slate-200"] { border-color: var(--view-modal-border) !important; }
+.lifeos-view-modal-content input:not([type="checkbox"]):not([type="radio"]), .lifeos-view-modal-content select, .lifeos-view-modal-content textarea { min-width: 0; min-height: 42px; border-color: var(--view-modal-border); color: var(--view-modal-text); background-color: var(--view-modal-input); color-scheme: dark; }
+.lifeos-view-modal-content input::placeholder, .lifeos-view-modal-content textarea::placeholder { color: var(--view-modal-muted); opacity: 1; }
+.lifeos-view-modal-content input:disabled, .lifeos-view-modal-content select:disabled, .lifeos-view-modal-content textarea:disabled { color: var(--view-modal-muted); background-color: var(--view-modal-surface); }
+.lifeos-view-modal-content input[type="checkbox"] { accent-color: #3b82f6; }
+.lifeos-view-modal-content select option { color: var(--view-modal-text); background: var(--view-modal-input); }
+.lifeos-view-modal-content [class~="hover:bg-slate-50"]:hover, .lifeos-view-modal-content [class~="hover:bg-slate-50/80"]:hover { background-color: #1b2c49; }
+:root[data-lifeos-theme="light"] .lifeos-view-modal-dialog { --view-modal-surface: #fff; --view-modal-header: #f8fafc; --view-modal-input: #fff; --view-modal-text: #1e293b; --view-modal-muted: #64748b; --view-modal-border: #cbd5e1; color-scheme: light; }
+@media (prefers-color-scheme: light) { :root[data-lifeos-theme="system"] .lifeos-view-modal-dialog { --view-modal-surface: #fff; --view-modal-header: #f8fafc; --view-modal-input: #fff; --view-modal-text: #1e293b; --view-modal-muted: #64748b; --view-modal-border: #cbd5e1; color-scheme: light; } }
 @media (max-width: 640px) { .lifeos-view-modal-dialog { width: calc(100vw - 20px); max-height: calc(100dvh - 20px); border-radius: 18px; } .lifeos-view-modal-content { padding: 16px; } }
 
 .alarm-settings-card { margin-top: 8px; padding: 16px; border: 1px solid rgba(92, 145, 219, .24); border-radius: 14px; background: linear-gradient(140deg, rgba(14, 34, 66, .82), rgba(8, 20, 42, .62)); }

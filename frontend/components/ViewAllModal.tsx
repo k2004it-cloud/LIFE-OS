@@ -492,7 +492,7 @@ export const ViewAllModal: React.FC<ViewAllModalProps> = ({
         aria-labelledby="view-all-title"
       >
         {/* Header */}
-        <div className="p-5 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
+        <div className="lifeos-view-modal-header p-5 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
           <div className="flex items-center gap-2.5">
             {type === 'calendar' && <Calendar className="w-5 h-5 text-blue-600" />}
             {type === 'tasks' && <CheckSquare className="w-5 h-5 text-blue-600" />}
