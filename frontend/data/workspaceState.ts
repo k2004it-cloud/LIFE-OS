@@ -504,8 +504,9 @@ function normalizePersonalization(value: unknown): PersonalizationSettings {
   const density = themeSource.density ?? defaultTheme.density;
   const textSize = themeSource.textSize ?? defaultTheme.textSize;
   const animations = themeSource.animations ?? defaultTheme.animations;
+  const highContrast = themeSource.highContrast ?? defaultTheme.highContrast;
   const accentColor = themeSource.accentColor ?? defaultTheme.accentColor;
-  if (!['dark', 'light', 'system'].includes(String(mode)) || !['image', 'gradient', 'plain'].includes(String(background)) || !['comfortable', 'compact'].includes(String(density)) || !['normal', 'large'].includes(String(textSize)) || typeof animations !== 'boolean' || typeof accentColor !== 'string' || !/^#[0-9a-f]{6}$/i.test(accentColor)) throw new Error('Saved LifeOS data is invalid: personalization.theme contains unsupported settings.');
+  if (!['dark', 'light', 'system'].includes(String(mode)) || !['image', 'gradient', 'plain'].includes(String(background)) || !['comfortable', 'compact'].includes(String(density)) || !['normal', 'large'].includes(String(textSize)) || typeof animations !== 'boolean' || typeof highContrast !== 'boolean' || typeof accentColor !== 'string' || !/^#[0-9a-f]{6}$/i.test(accentColor)) throw new Error('Saved LifeOS data is invalid: personalization.theme contains unsupported settings.');
 
   const generalSource = source.general === undefined ? {} : record(source.general, 'personalization.general');
   const generalDefaults = defaults.general;
@@ -601,7 +602,7 @@ function normalizePersonalization(value: unknown): PersonalizationSettings {
     }
   }
   return {
-    activeLayoutId, layouts, theme: { mode: mode as ThemePreferences['mode'], accentColor, background: background as ThemePreferences['background'], density: density as ThemePreferences['density'], textSize: textSize as ThemePreferences['textSize'], animations },
+    activeLayoutId, layouts, theme: { mode: mode as ThemePreferences['mode'], accentColor, background: background as ThemePreferences['background'], density: density as ThemePreferences['density'], textSize: textSize as ThemePreferences['textSize'], animations, highContrast },
     general, modes, activeModeId, workflows, notes, interactionCounts,
     dismissedSuggestions: optionalStringArray(source, 'dismissedSuggestions', 'personalization').slice(-100),
   };

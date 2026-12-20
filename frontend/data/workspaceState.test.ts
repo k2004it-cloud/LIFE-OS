@@ -19,9 +19,16 @@ test('new workspaces start with empty ledgers and tracking history', () => {
   assert.equal(state.intelligence.automationRules.every((rule) => !rule.enabled), true);
   assert.deepEqual(state.intelligence.activityEvents, []);
   assert.equal(state.personalization.theme.mode, 'dark');
+  assert.equal(state.personalization.theme.highContrast, false);
   assert.equal(state.personalization.general.timeZone, 'Africa/Nairobi');
   assert.equal(state.personalization.general.focusMinutes, 25);
   assert.equal(state.personalization.layouts.length >= 5, true);
+});
+
+test('persists and validates high contrast display preferences', () => {
+  const saved = normalizeWorkspaceState({ personalization: { theme: { highContrast: true } } });
+  assert.equal(saved.personalization.theme.highContrast, true);
+  assert.throws(() => normalizeWorkspaceState({ personalization: { theme: { highContrast: 'yes' } } }), /theme contains unsupported settings/);
 });
 
 test('normalizes older account data without losing saved summaries', () => {

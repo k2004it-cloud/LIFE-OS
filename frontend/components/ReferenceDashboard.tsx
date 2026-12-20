@@ -4,7 +4,18 @@ import {
   Activity,
   ArrowRight,
   BarChart3,
+  Accessibility,
+  AlarmClock,
   Bell,
+  ChevronRight,
+  CircleHelp,
+  Clock3,
+  DatabaseBackup,
+  Palette,
+  Shield,
+  Smartphone,
+  SlidersHorizontal,
+  UserRound,
   BrainCircuit,
   CalendarPlus,
   CalendarDays,
@@ -12,7 +23,6 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronLeft,
-  ChevronRight,
   Flame,
   Goal,
   HelpCircle,
@@ -39,8 +49,25 @@ import { getCalendarItemsOnDate, getFinanceSummary, getGoalProgress, getHabitAna
 import { buildLifeInsights } from '../data/intelligence';
 import { PersonalizationCenter } from './PersonalizationCenter';
 import { getWebPushKey, saveWebPushSubscription, schedulePushTest } from '../api';
+import type { WorkspaceState } from '../types';
 
 type CalendarView = 'month' | 'week' | 'day';
+type SettingsCategory = 'Account & Profile' | 'Notifications & Alerts' | 'Alarms & Reminders' | 'Time & Scheduling' | 'Appearance & Display' | 'Personalisation' | 'Privacy & Security' | 'Data & Backup' | 'AI & Intelligence' | 'Devices & Integrations' | 'Accessibility' | 'About & Support';
+
+const settingsCategories: Array<{ title: SettingsCategory; description: string; icon: typeof UserRound }> = [
+  { title: 'Account & Profile', description: 'Personal information and account security.', icon: UserRound },
+  { title: 'Notifications & Alerts', description: 'Push notifications, reminders and alerts.', icon: Bell },
+  { title: 'Alarms & Reminders', description: 'Daily alarms and recurring reminders.', icon: AlarmClock },
+  { title: 'Time & Scheduling', description: 'Timezone, calendar and working hours.', icon: Clock3 },
+  { title: 'Appearance & Display', description: 'Themes, colours and display preferences.', icon: Palette },
+  { title: 'Personalisation', description: 'Dashboard, preferences and default behaviour.', icon: SlidersHorizontal },
+  { title: 'Privacy & Security', description: 'Permissions, sessions and data control.', icon: Shield },
+  { title: 'Data & Backup', description: 'Synchronisation, export and recovery.', icon: DatabaseBackup },
+  { title: 'AI & Intelligence', description: 'AI permissions and personalisation.', icon: BrainCircuit },
+  { title: 'Devices & Integrations', description: 'Connected devices and notification setup.', icon: Smartphone },
+  { title: 'Accessibility', description: 'Text size, motion and display options.', icon: Accessibility },
+  { title: 'About & Support', description: 'LifeOS information and help.', icon: CircleHelp },
+];
 
 interface ReferenceDashboardProps {
   currentTab: NavItem;
@@ -65,6 +92,8 @@ interface ReferenceDashboardProps {
   onOpenGoals: () => void;
   profile: LifeProfile;
   userName: string;
+  userEmail: string;
+  onRequestPasswordReset: (email: string) => Promise<void>;
   onUpdateProfile: (profile: LifeProfile) => void;
   intelligence: IntelligenceSettings;
   onUpdateIntelligence: (settings: IntelligenceSettings) => void;
@@ -80,6 +109,7 @@ interface ReferenceDashboardProps {
   isDashboardLoading: boolean;
   isOnline: boolean;
   syncStatus: 'offline' | 'offline-pending' | 'syncing' | 'pending' | 'saved' | 'conflict';
+  onSaveSettings: (overrides?: Partial<WorkspaceState>) => Promise<void>;
 }
 
 const navigationGroups: { label: string; items: { name: NavItem; icon: typeof LayoutDashboard }[] }[] = [
@@ -333,6 +363,9 @@ function SelectedPage({
   onExportWorkspace,
   onClearOfflineCopy,
   onDeleteAccount,
+  onSaveSettings,
+  userEmail,
+  onRequestPasswordReset,
   now,
   calendarDateKey,
   calendarView,
@@ -352,11 +385,49 @@ function SelectedPage({
   const [alarmDays, setAlarmDays] = useState<number[]>([1, 2, 3, 4, 5]);
   const [notificationFeedback, setNotificationFeedback] = useState('');
   const [pushBusy, setPushBusy] = useState(false);
+  const [accountActionBusy, setAccountActionBusy] = useState(false);
+  const [accountActionFeedback, setAccountActionFeedback] = useState('');
   const [profileDraft, setProfileDraft] = useState<LifeProfile>(profile);
   const [profileExpanded, setProfileExpanded] = useState(!profile.onboardingComplete);
   const [profileSaveMessage, setProfileSaveMessage] = useState('');
-  const [settingsSearch, setSettingsSearch] = useState('');
-  const [setupStep, setSetupStep] = useState(0);
+  const [activeSettingsCategory, setActiveSettingsCategory] = useState<SettingsCategory | null>(null);
+  const [settingsDirty, setSettingsDirty] = useState(false);
+  const [settingsSaving, setSettingsSaving] = useState(false);
+  const [settingsSaveMessage, setSettingsSaveMessage] = useState('');
+  const [personalizationDirty, setPersonalizationDirty] = useState(false);
+  const isNotificationCategory = activeSettingsCategory === 'Notifications & Alerts';
+  const isAlarmCategory = activeSettingsCategory === 'Alarms & Reminders';
+  const isAiCategory = activeSettingsCategory === 'AI & Intelligence';
+  const isDeviceCategory = activeSettingsCategory === 'Devices & Integrations';
+  const updateSettingsIntelligence = (value: IntelligenceSettings) => { setSettingsDirty(true); setSettingsSaveMessage(''); onUpdateIntelligence(value); };
+  const categoryDetails = settingsCategories.find((item) => item.title === activeSettingsCategory);
+  const leaveSettingsCategory = () => {
+    const hasUnsaved = settingsDirty || profileIsDirty || personalizationDirty;
+    if (hasUnsaved && !window.confirm('You have unsaved changes in this category. Leave anyway? Any draft changes that have not been saved may be discarded.')) return;
+    if (profileIsDirty) setProfileDraft(profile);
+    setActiveSettingsCategory(null);
+    setSettingsDirty(false);
+    setPersonalizationDirty(false);
+    setSettingsSaveMessage('');
+  };
+  const saveSettingsCategory = async () => {
+    setSettingsSaving(true);
+    setSettingsSaveMessage('Saving changes…');
+    try {
+      const profileOverride = activeSettingsCategory === 'Account & Profile' && profileIsDirty
+        ? { ...profileDraft, onboardingComplete: true }
+        : undefined;
+      if (profileOverride) {
+        onUpdateProfile(profileOverride);
+        setProfileDraft(profileOverride);
+      }
+      await onSaveSettings(profileOverride ? { profile: profileOverride } : undefined);
+      setSettingsDirty(false);
+      setSettingsSaveMessage('Changes saved to your LifeOS workspace.');
+    } catch (error) {
+      setSettingsSaveMessage(error instanceof Error ? error.message : 'LifeOS could not save these changes. Try again.');
+    } finally { setSettingsSaving(false); }
+  };
 
   const enableWebPush = async () => {
     setPushBusy(true);
@@ -391,20 +462,12 @@ function SelectedPage({
       setNotificationFeedback(error instanceof Error ? error.message : 'Could not queue the test reminder.');
     } finally { setPushBusy(false); }
   };
-  const settingsQuery = settingsSearch.trim().toLowerCase();
-  const settingsGroups = ['profile identity age role goal challenge support areas day check-in', 'notifications alarms assistant ringtone sound browser popup', 'automation rules deadline daily briefing habit budget goal progress finance', 'notification categories history activity', 'mode navigation widget dashboard layout shortcut actions', 'theme appearance colour color animation density text size background', 'timezone time zone date format week start reminder calendar productivity focus planning limits workload breaks', 'adaptive suggestions ai recommendation intelligence personal workflows routine schedule privacy account export offline copy delete data storage'];
-  const settingsMatches = (...terms: string[]) => !settingsQuery || settingsQuery.split(/\s+/).every((word) => terms.join(' ').toLowerCase().includes(word));
-  const hasMatchingSettings = !settingsQuery || settingsQuery.split(/\s+/).every((word) => settingsGroups.some((group) => group.includes(word)));
   const profileIsDirty = JSON.stringify(profileDraft) !== JSON.stringify(profile);
   useEffect(() => setProfileDraft(profile), [profile]);
   const updateProfileDraft = (update: Partial<LifeProfile>) => {
     setProfileDraft((previous) => ({ ...previous, ...update }));
     setProfileSaveMessage('');
-  };
-  const jumpToSettings = (id: string) => {
-    const target = document.getElementById(id);
-    if (target instanceof HTMLDetailsElement) target.open = true;
-    target?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    setSettingsSaveMessage('');
   };
   const calendarDate = getDateFromKey(calendarDateKey);
   const { year, month } = getKenyaTimeParts(calendarDate);
@@ -578,26 +641,24 @@ function SelectedPage({
         </>
       )}
 
-      {currentTab === 'Settings' && (
-        <Panel title="Personalise LifeOS" className="page-wide-panel">
-          <label className="settings-search"><Search size={17} aria-hidden="true" /><span className="sr-only">Search settings</span><input type="search" value={settingsSearch} onChange={(event) => setSettingsSearch(event.target.value)} placeholder="Search settings, like alarm, theme, privacy…" aria-label="Search settings" /></label>
-          {!settingsQuery && !profile.onboardingComplete && <section className="setup-guide" aria-labelledby="setup-guide-title">
-            <div><span className="setup-guide-step">Step {setupStep + 1} of 3</span><h3 id="setup-guide-title">Let’s set up LifeOS for you</h3><p>{setupStep === 0 ? 'Choose your role and main focus so suggestions feel relevant.' : setupStep === 1 ? 'Choose reminders and a ringtone you can hear at your device’s current volume.' : 'Set a theme and dashboard layout that feel comfortable to use.'}</p></div>
-            <div className="setup-guide-actions"><button type="button" onClick={() => jumpToSettings(setupStep === 0 ? 'profile-settings' : setupStep === 1 ? 'notification-settings' : 'personalisation-settings')}>{setupStep === 0 ? 'Set profile' : setupStep === 1 ? 'Set reminders' : 'Personalise layout'}</button><button type="button" onClick={() => setSetupStep((step) => (step + 1) % 3)}>{setupStep === 2 ? 'Start again' : 'Next step'}</button><button type="button" className="text-action" onClick={() => { onUpdateProfile({ ...profile, onboardingComplete: true }); setProfileDraft((draft) => ({ ...draft, onboardingComplete: true })); setProfileExpanded(false); setProfileSaveMessage('Setup guide hidden. You can still change any settings below.'); }}>Hide guide</button></div>
-            <div className="setup-guide-progress" aria-label={`Setup guide step ${setupStep + 1} of 3`}><i style={{ width: `${((setupStep + 1) / 3) * 100}%` }} /></div>
-          </section>}
-          {!settingsQuery && <p className="settings-search-hint">Settings are grouped by purpose. Open a section to see its options; search filters sections as you type.</p>}
-          {!settingsQuery && <nav className="settings-shortcuts" aria-label="Settings sections">
-            <span>Jump to</span>
-            <button type="button" onClick={() => jumpToSettings('profile-settings')}><ShieldCheck size={15} />Profile</button>
-            <button type="button" onClick={() => jumpToSettings('notification-settings')}><Bell size={15} />Notifications</button>
-            <button type="button" onClick={() => jumpToSettings('automation-settings')}><Activity size={15} />Automations</button>
-            <button type="button" onClick={() => jumpToSettings('personalisation-settings')}><Settings2 size={15} />Personalise</button>
-            <button type="button" onClick={() => jumpToSettings('privacy-settings')}><ShieldCheck size={15} />Privacy &amp; account</button>
-            <button type="button" onClick={() => onSelectTab('Help & Support')}><HelpCircle size={15} />Help</button>
-          </nav>}
-          {settingsQuery && !hasMatchingSettings && <p className="settings-search-empty" role="status">No setting groups match “{settingsSearch}”. Try a broader word such as “alarm”, “theme”, or “account”.</p>}
-          <details id="profile-settings" className="settings-disclosure" hidden={!settingsMatches('profile identity age role goal challenge support areas day check-in')} open={profileExpanded} onToggle={(event) => setProfileExpanded(event.currentTarget.open)}>
+      {currentTab === 'Settings' && !activeSettingsCategory && (
+        <Panel title="Settings" className="page-wide-panel">
+          <p className="settings-search-hint">Choose a category to manage your LifeOS workspace. Your saved preferences sync with your account.</p>
+          <div className="settings-category-grid">
+            {settingsCategories.map(({ title, description, icon: Icon }) => <button type="button" className="settings-category-card" key={title} onClick={() => { setActiveSettingsCategory(title); setSettingsSaveMessage(''); setSettingsDirty(false); }}>
+              <span className="settings-category-icon"><Icon size={20} aria-hidden="true" /></span><span className="settings-category-copy"><strong>{title}</strong><small>{description}</small></span><ChevronRight size={18} aria-hidden="true" />
+            </button>)}
+          </div>
+        </Panel>
+      )}
+      {currentTab === 'Settings' && activeSettingsCategory && categoryDetails && <section className="settings-category-header">
+        <button type="button" className="settings-back-button" onClick={leaveSettingsCategory}><ArrowRight size={16} aria-hidden="true" />Back to Settings</button>
+        <div><span className="settings-category-icon"><categoryDetails.icon size={21} aria-hidden="true" /></span><div><h2>{categoryDetails.title}</h2><p>{categoryDetails.description}</p></div></div>
+      </section>}
+
+      {currentTab === 'Settings' && activeSettingsCategory === 'Account & Profile' && (
+        <Panel title="Account & Profile" className="page-wide-panel">
+          <details id="profile-settings" className="settings-disclosure" open={profileExpanded} onToggle={(event) => setProfileExpanded(event.currentTarget.open)}>
           <summary>{profileDraft.role ? `Your profile · ${profileDraft.role}${profileDraft.primaryGoal ? ` · ${profileDraft.primaryGoal}` : ''}` : 'Your profile · Add your role and main focus'}</summary>
           <div className="page-settings">
             <aside className="settings-overview">
@@ -668,44 +729,54 @@ function SelectedPage({
             </form>
           </div>
           </details>
+          <section className="settings-account-security"><h3>Account security</h3><p>Signed in as <strong>{userEmail || 'LifeOS account'}</strong>.</p><button type="button" className="text-action" disabled={accountActionBusy || !userEmail} onClick={async () => {
+            setAccountActionBusy(true); setAccountActionFeedback('');
+            try { await onRequestPasswordReset(userEmail); setAccountActionFeedback('Password reset instructions were sent to your account email.'); }
+            catch (error) { setAccountActionFeedback(error instanceof Error ? error.message : 'Password reset could not be requested.'); }
+            finally { setAccountActionBusy(false); }
+          }}>{accountActionBusy ? 'Sending…' : 'Send password reset email'}</button>{accountActionFeedback && <p role="status">{accountActionFeedback}</p>}</section>
         </Panel>
       )}
 
-      {currentTab === 'Settings' && (
-        <Panel title="Intelligence, notifications and automations" className="page-wide-panel" visible={!settingsQuery || settingsMatches('notifications alarms assistant ringtone sound browser popup automation rules deadline daily briefing habit budget goal progress finance notification categories history activity')}>
-          <details id="notification-settings" className="settings-disclosure" open={!!settingsQuery && settingsMatches('notifications alarms assistant ringtone sound browser popup')} hidden={!settingsMatches('notifications alarms assistant ringtone sound browser popup')}><summary>{intelligence.alarms.length ? `Notifications and alarms · ${intelligence.alarms.filter((alarm) => alarm.enabled).length} alarms on · ${intelligence.alarmSound === 'lifeos' ? 'LifeOS classic' : intelligence.alarmSound === 'device' ? deviceSoundName || 'Device sound' : intelligence.alarmSound}` : `Notifications and alarms · ${intelligence.alarmSound === 'lifeos' ? 'LifeOS classic' : intelligence.alarmSound === 'device' ? deviceSoundName || 'Device sound' : intelligence.alarmSound}`}</summary>
+      {currentTab === 'Settings' && (isNotificationCategory || isAlarmCategory || isAiCategory || isDeviceCategory) && (
+        <Panel title={activeSettingsCategory ?? 'Notifications & Alerts'} className="page-wide-panel">
+          <details id="notification-settings" className="settings-disclosure" open><summary>{intelligence.alarms.length ? `Notifications and alarms · ${intelligence.alarms.filter((alarm) => alarm.enabled).length} alarms on · ${intelligence.alarmSound === 'lifeos' ? 'LifeOS classic' : intelligence.alarmSound === 'device' ? deviceSoundName || 'Device sound' : intelligence.alarmSound}` : `Notifications and alarms · ${intelligence.alarmSound === 'lifeos' ? 'LifeOS classic' : intelligence.alarmSound === 'device' ? deviceSoundName || 'Device sound' : intelligence.alarmSound}`}</summary>
           <div className="intelligence-settings">
-            <label><span><strong>AI assistant</strong><small>Allow the assistant to use relevant parts of your workspace when you ask.</small></span><input type="checkbox" checked={intelligence.aiEnabled} onChange={(event) => onUpdateIntelligence({ ...intelligence, aiEnabled: event.target.checked })} /></label>
+            {isAiCategory && <label><span><strong>AI assistant</strong><small>Allow the assistant to use relevant parts of your workspace when you ask.</small></span><input type="checkbox" checked={intelligence.aiEnabled} onChange={(event) => updateSettingsIntelligence({ ...intelligence, aiEnabled: event.target.checked })} /></label>}
+            {(isNotificationCategory || isDeviceCategory) && <>
             <label><span><strong>Browser notifications</strong><small>Site-open alerts use browser permission. Push reminders can arrive after LifeOS closes once this device and a server scheduler are configured.</small></span><input type="checkbox" checked={intelligence.browserNotifications} onChange={async (event) => {
               const enabled = event.target.checked;
               setNotificationFeedback('');
-              if (!enabled) { onUpdateIntelligence({ ...intelligence, browserNotifications: false }); return; }
+              if (!enabled) { updateSettingsIntelligence({ ...intelligence, browserNotifications: false }); return; }
               if (!('Notification' in window)) { setNotificationFeedback('This browser does not support browser notifications. In-app pop-ups can still be used.'); return; }
               let permission = Notification.permission;
               try { if (permission === 'default') permission = await Notification.requestPermission(); }
               catch { setNotificationFeedback('The browser could not request notification permission. Check its site settings and try again.'); return; }
               if (permission !== 'granted') { setNotificationFeedback('Notifications are blocked. Allow them for LifeOS in your browser settings, then try again.'); return; }
-              onUpdateIntelligence({ ...intelligence, browserNotifications: true });
+              updateSettingsIntelligence({ ...intelligence, browserNotifications: true });
               setNotificationFeedback('Browser notifications are enabled.');
             }} /></label>
-            <div className="notification-permission-row"><span>Background push for this browser</span><button type="button" className="text-action" onClick={() => void enableWebPush()} disabled={pushBusy}>{pushBusy ? 'Working…' : 'Enable push on this device'}</button></div>
-            <div className="notification-permission-row"><span>Queues a real server-delivered push for about one minute from now.</span><button type="button" className="text-action" onClick={() => void sendScheduledPushTest()} disabled={pushBusy}>Schedule test reminder</button></div>
+            {isDeviceCategory && <><div className="notification-permission-row"><span>Background push for this browser</span><button type="button" className="text-action" onClick={() => void enableWebPush()} disabled={pushBusy}>{pushBusy ? 'Working…' : 'Enable push on this device'}</button></div>
+            <div className="notification-permission-row"><span>Queues a real server-delivered push for about one minute from now.</span><button type="button" className="text-action" onClick={() => void sendScheduledPushTest()} disabled={pushBusy}>Schedule test reminder</button></div></>}
             <div className="notification-permission-row"><span>{'Notification' in window ? `Browser permission: ${Notification.permission}` : 'Browser notifications are not supported here'}</span><button type="button" className="text-action" disabled={!intelligence.browserNotifications || !('Notification' in window) || Notification.permission !== 'granted'} onClick={() => {
               try { new Notification('LifeOS test notification', { body: 'Browser notifications are working on this device.' }); setNotificationFeedback('Test notification sent.'); }
               catch { setNotificationFeedback('The browser could not show a notification. Check its permission settings.'); }
             }}>Send test notification</button></div>
             {notificationFeedback && <p className="settings-notification-feedback" role="status">{notificationFeedback}</p>}
-            <label><span><strong>In-app pop-ups</strong><small>Show reminder cards while LifeOS is open.</small></span><input type="checkbox" checked={intelligence.popupNotifications} onChange={(event) => onUpdateIntelligence({ ...intelligence, popupNotifications: event.target.checked })} /></label>
-            <label><span><strong>Default alarm ringtone</strong><small>Choose a built-in LifeOS tone or a sound file saved on this device.</small></span><select value={intelligence.alarmSound} onChange={(event) => onUpdateIntelligence({ ...intelligence, alarmSound: event.target.value as IntelligenceSettings['alarmSound'] })}><option value="lifeos">LifeOS classic</option><option value="gentle">Gentle</option><option value="digital">Digital</option><option value="device" disabled={!deviceSoundName}>{deviceSoundName ? "Selected device sound" : "Device sound unavailable here"}</option><option value="silent">Silent</option></select></label>
-            <div className="alarm-device-picker"><label><span><strong>Choose audio from this device</strong><small>MP3, WAV, OGG, M4A, AAC, or WebM · up to 5 MB and 30 seconds. Saved only in this browser.</small></span><input type="file" accept="audio/*,.mp3,.wav,.ogg,.oga,.m4a,.aac,.webm" onChange={(event) => { const file = event.target.files?.[0] ?? null; event.target.value = ''; if (file) onSelectDeviceSound(file); }} /></label>{deviceSoundName && <div className="alarm-device-selected"><span>Using {deviceSoundName}</span><button type="button" className="text-action" onClick={() => onSelectDeviceSound(null)}>Remove</button></div>}{deviceSoundError && <p className="alarm-device-error" role="alert">{deviceSoundError}</p>}</div>
+            {isNotificationCategory && <label><span><strong>In-app pop-ups</strong><small>Show reminder cards while LifeOS is open.</small></span><input type="checkbox" checked={intelligence.popupNotifications} onChange={(event) => updateSettingsIntelligence({ ...intelligence, popupNotifications: event.target.checked })} /></label>}
+            {(isNotificationCategory || isAlarmCategory) && <label><span><strong>Default alarm ringtone</strong><small>Choose a built-in LifeOS tone or a sound file saved on this device.</small></span><select value={intelligence.alarmSound} onChange={(event) => updateSettingsIntelligence({ ...intelligence, alarmSound: event.target.value as IntelligenceSettings['alarmSound'] })}><option value="lifeos">LifeOS classic</option><option value="gentle">Gentle</option><option value="digital">Digital</option><option value="device" disabled={!deviceSoundName}>{deviceSoundName ? "Selected device sound" : "Device sound unavailable here"}</option><option value="silent">Silent</option></select></label>}
+            </>}
+            {isAlarmCategory && <>
+            <div className="alarm-device-picker"><label><span><strong>Choose audio from this device</strong><small>MP3, WAV, OGG, M4A, AAC, or WebM · up to 5 MB and 30 seconds. Saved only in this browser.</small></span><input type="file" accept="audio/*,.mp3,.wav,.ogg,.oga,.m4a,.aac,.webm" onChange={(event) => { const file = event.target.files?.[0] ?? null; event.target.value = ''; if (file) { setSettingsDirty(true); onSelectDeviceSound(file); } }} /></label>{deviceSoundName && <div className="alarm-device-selected"><span>Using {deviceSoundName}</span><button type="button" className="text-action" onClick={() => { setSettingsDirty(true); onSelectDeviceSound(null); }}>Remove</button></div>}{deviceSoundError && <p className="alarm-device-error" role="alert">{deviceSoundError}</p>}</div>
             <div className="alarm-settings-card"><div className="settings-history-heading"><div><h3 className="settings-section-title">Alarms</h3><p>Alarms can sound only while LifeOS is open in this browser. The operating system and device volume control final loudness.</p></div><button type="button" className="text-action" onClick={onPreviewAlarmSound}>Test alarm sound</button></div>
-              <form className="alarm-create-form" onSubmit={(event) => { event.preventDefault(); if (!alarmDays.length) return; onPreviewAlarmSound(); onUpdateIntelligence({ ...intelligence, alarms: [...intelligence.alarms, { id: 'alarm-' + Date.now(), label: alarmLabel.trim() || 'Alarm', time: alarmTime, weekdays: alarmDays, enabled: true }] }); }}><input aria-label="Alarm name" placeholder="e.g. Morning routine" value={alarmLabel === 'Alarm' ? '' : alarmLabel} onChange={(event) => setAlarmLabel(event.target.value || 'Alarm')} maxLength={48} /><input aria-label="Alarm time" type="time" value={alarmTime} onChange={(event) => setAlarmTime(event.target.value)} /><button className="panel-action" type="submit" disabled={!alarmDays.length}><Plus size={14} /> Add alarm</button><div className="alarm-weekdays">{['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((day, index) => <label key={day}><input type="checkbox" checked={alarmDays.includes(index)} onChange={(event) => setAlarmDays((days) => event.target.checked ? [...days, index].sort() : days.filter((item) => item !== index))} />{day}</label>)}</div></form>
-              {intelligence.alarms.length ? <div className="alarm-list">{intelligence.alarms.map((alarm) => <div className="alarm-row" key={alarm.id}><div><strong>{alarm.time}</strong><span>{alarm.label} ? {alarm.weekdays.map((day) => ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][day]).join(', ') || 'No repeat days'}</span></div><label className="alarm-enabled"><input type="checkbox" checked={alarm.enabled} onChange={(event) => onUpdateIntelligence({ ...intelligence, alarms: intelligence.alarms.map((item) => item.id === alarm.id ? { ...item, enabled: event.target.checked } : item) })} />Enabled</label><button type="button" className="text-action" onClick={() => onUpdateIntelligence({ ...intelligence, alarms: intelligence.alarms.filter((item) => item.id !== alarm.id) })}>Delete</button></div>)}</div> : <p className="empty-state">No alarms set. Add one above.</p>}
+              <form className="alarm-create-form" onSubmit={(event) => { event.preventDefault(); if (!alarmDays.length) return; onPreviewAlarmSound(); updateSettingsIntelligence({ ...intelligence, alarms: [...intelligence.alarms, { id: 'alarm-' + Date.now(), label: alarmLabel.trim() || 'Alarm', time: alarmTime, weekdays: alarmDays, enabled: true }] }); }}><input aria-label="Alarm name" placeholder="e.g. Morning routine" value={alarmLabel === 'Alarm' ? '' : alarmLabel} onChange={(event) => setAlarmLabel(event.target.value || 'Alarm')} maxLength={48} /><input aria-label="Alarm time" type="time" value={alarmTime} onChange={(event) => setAlarmTime(event.target.value)} /><button className="panel-action" type="submit" disabled={!alarmDays.length}><Plus size={14} /> Add alarm</button><div className="alarm-weekdays">{['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((day, index) => <label key={day}><input type="checkbox" checked={alarmDays.includes(index)} onChange={(event) => setAlarmDays((days) => event.target.checked ? [...days, index].sort() : days.filter((item) => item !== index))} />{day}</label>)}</div></form>
+              {intelligence.alarms.length ? <div className="alarm-list">{intelligence.alarms.map((alarm) => <div className="alarm-row" key={alarm.id}><div><strong>{alarm.time}</strong><span>{alarm.label} ? {alarm.weekdays.map((day) => ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][day]).join(', ') || 'No repeat days'}</span></div><label className="alarm-enabled"><input type="checkbox" checked={alarm.enabled} onChange={(event) => updateSettingsIntelligence({ ...intelligence, alarms: intelligence.alarms.map((item) => item.id === alarm.id ? { ...item, enabled: event.target.checked } : item) })} />Enabled</label><button type="button" className="text-action" onClick={() => updateSettingsIntelligence({ ...intelligence, alarms: intelligence.alarms.filter((item) => item.id !== alarm.id) })}>Delete</button></div>)}</div> : <p className="empty-state">No alarms set. Add one above.</p>}
             </div>
-            <label><span><strong>Automation notification timing</strong><small>Choose immediate automation alerts or one daily summary at 8 pm East Africa time.</small></span><select value={intelligence.notificationFrequency} onChange={(event) => onUpdateIntelligence({ ...intelligence, notificationFrequency: event.target.value as IntelligenceSettings['notificationFrequency'] })}><option value="immediate">Immediate</option><option value="daily-digest">Daily digest</option></select></label>
+            </>}
+            {isNotificationCategory && <label><span><strong>Automation notification timing</strong><small>Choose immediate automation alerts or one daily summary at 8 pm East Africa time.</small></span><select value={intelligence.notificationFrequency} onChange={(event) => updateSettingsIntelligence({ ...intelligence, notificationFrequency: event.target.value as IntelligenceSettings['notificationFrequency'] })}><option value="immediate">Immediate</option><option value="daily-digest">Daily digest</option></select></label>}
           </div>
           </details>
-          <details id="automation-settings" className="settings-disclosure" open={!!settingsQuery && settingsMatches('automation rules deadline daily briefing habit budget goal progress finance')} hidden={!settingsMatches('automation rules deadline daily briefing habit budget goal progress finance')}><summary>Automation rules · {intelligence.automationRules.filter((rule) => rule.enabled).length} enabled</summary>
+          {isNotificationCategory && <details id="automation-settings" className="settings-disclosure" open><summary>Automation rules · {intelligence.automationRules.filter((rule) => rule.enabled).length} enabled</summary>
           <div className="automation-rule-list">
             {[
               ['deadline-reminders', 'Upcoming task deadlines', 'Notify me when an incomplete task is due within 24 hours.'],
@@ -716,21 +787,21 @@ function SelectedPage({
               ['monthly-financial-summary', 'Monthly money summary', 'Show recorded income and expenses from the previous month when you open LifeOS.'],
             ].map(([id, title, description]) => {
               const rule = intelligence.automationRules.find((item) => item.id === id);
-              return <label key={id}><span><strong>{title}</strong><small>{description}</small></span><input type="checkbox" checked={rule?.enabled ?? false} onChange={(event) => onUpdateIntelligence({ ...intelligence, automationRules: intelligence.automationRules.map((item) => item.id === id ? { ...item, enabled: event.target.checked } : item) })} /></label>;
+              return <label key={id}><span><strong>{title}</strong><small>{description}</small></span><input type="checkbox" checked={rule?.enabled ?? false} onChange={(event) => updateSettingsIntelligence({ ...intelligence, automationRules: intelligence.automationRules.map((item) => item.id === id ? { ...item, enabled: event.target.checked } : item) })} /></label>;
             })}
           </div>
-          </details>
-          <details className="settings-disclosure" open={!!settingsQuery && settingsMatches('notification categories history activity')} hidden={!settingsMatches('notification categories history activity')}><summary>Notification categories and history</summary>
+          </details>}
+          {isNotificationCategory && <details className="settings-disclosure" open><summary>Notification categories and history</summary>
           <h3 className="settings-section-title">Notification categories</h3>
           <p className="settings-inline-help">Choose which types of reminders LifeOS may create. These controls do not enable background delivery.</p>
-          <div className="notification-category-all"><label><input type="checkbox" checked={Object.values(intelligence.notificationCategories).every(Boolean)} onChange={(event) => onUpdateIntelligence({ ...intelligence, notificationCategories: Object.fromEntries(Object.keys(intelligence.notificationCategories).map((category) => [category, event.target.checked])) as IntelligenceSettings['notificationCategories'] })} />Enable all categories</label><button type="button" className="text-action" onClick={() => onUpdateIntelligence({ ...intelligence, notificationCategories: Object.fromEntries(Object.keys(intelligence.notificationCategories).map((category) => [category, false])) as IntelligenceSettings['notificationCategories'] })}>Turn all off</button></div>
+          <div className="notification-category-all"><label><input type="checkbox" checked={Object.values(intelligence.notificationCategories).every(Boolean)} onChange={(event) => updateSettingsIntelligence({ ...intelligence, notificationCategories: Object.fromEntries(Object.keys(intelligence.notificationCategories).map((category) => [category, event.target.checked])) as IntelligenceSettings['notificationCategories'] })} />Enable all categories</label><button type="button" className="text-action" onClick={() => updateSettingsIntelligence({ ...intelligence, notificationCategories: Object.fromEntries(Object.keys(intelligence.notificationCategories).map((category) => [category, false])) as IntelligenceSettings['notificationCategories'] })}>Turn all off</button></div>
           <div className="notification-category-list">
-            {(['tasks', 'calendar', 'habits', 'finance', 'goals', 'briefing'] as const).map((category) => <label key={category}><input type="checkbox" checked={intelligence.notificationCategories[category]} onChange={(event) => onUpdateIntelligence({ ...intelligence, notificationCategories: { ...intelligence.notificationCategories, [category]: event.target.checked } })} />{category[0].toUpperCase() + category.slice(1)}</label>)}
+            {(['tasks', 'calendar', 'habits', 'finance', 'goals', 'briefing'] as const).map((category) => <label key={category}><input type="checkbox" checked={intelligence.notificationCategories[category]} onChange={(event) => updateSettingsIntelligence({ ...intelligence, notificationCategories: { ...intelligence.notificationCategories, [category]: event.target.checked } })} />{category[0].toUpperCase() + category.slice(1)}</label>)}
           </div>
-          <div className="settings-history-heading"><div><h3 className="settings-section-title">Automation history</h3><p>Rules create reminders only; they do not change tasks, finances, or goals.</p></div><button type="button" className="text-action" onClick={() => onUpdateIntelligence({ ...intelligence, automationHistory: [] })}>Clear history</button></div>
+          <div className="settings-history-heading"><div><h3 className="settings-section-title">Automation history</h3><p>Rules create reminders only; they do not change tasks, finances, or goals.</p></div><button type="button" className="text-action" onClick={() => updateSettingsIntelligence({ ...intelligence, automationHistory: [] })}>Clear history</button></div>
           {intelligence.automationHistory.length ? <div className="automation-history-list">{[...intelligence.automationHistory].reverse().slice(0, 8).map((entry) => <div className="automation-history-row" key={entry.id}><span>{entry.ruleId.replaceAll('-', ' ')}</span><strong>Reminder created</strong><time>{new Date(entry.executedAt).toLocaleString()}</time></div>)}</div> : <p className="empty-state">No automation has run yet. Enable a rule to start its checks while LifeOS is open.</p>}
-          <div className="settings-history-heading"><p className="settings-retention-note">Activity history keeps up to 500 task completion events in your private workspace.</p><button type="button" className="text-action" onClick={() => onUpdateIntelligence({ ...intelligence, activityEvents: [] })}>Clear activity history</button></div>
-          </details>
+          <div className="settings-history-heading"><p className="settings-retention-note">Activity history keeps up to 500 task completion events in your private workspace.</p><button type="button" className="text-action" onClick={() => updateSettingsIntelligence({ ...intelligence, activityEvents: [] })}>Clear activity history</button></div>
+          </details>}
         </Panel>
       )}
 
@@ -743,20 +814,37 @@ function SelectedPage({
         </Panel>
       )}
 
-      {currentTab === 'Settings' && (
-        <div id="personalisation-settings"><Panel title="Personalisation centre" className="page-wide-panel" visible={!settingsQuery || settingsMatches('mode navigation widget dashboard layout shortcut actions theme appearance colour color animation density text size background timezone time zone date format week start reminder calendar productivity focus planning limits workload breaks adaptive suggestions ai recommendation intelligence personal workflows routine schedule privacy account export offline copy delete data storage')}>
+      {currentTab === 'Settings' && ['Time & Scheduling', 'Appearance & Display', 'Personalisation', 'Privacy & Security', 'Data & Backup', 'AI & Intelligence', 'Accessibility'].includes(activeSettingsCategory ?? '') && (
+        <div id="personalisation-settings"><Panel title={activeSettingsCategory ?? 'Personalisation'} className="page-wide-panel">
           <PersonalizationCenter
             value={personalization}
-            onSave={onUpdatePersonalization}
+            onSave={async (value) => {
+              setSettingsSaving(true);
+              onUpdatePersonalization(value);
+              try { await onSaveSettings({ personalization: value }); setSettingsDirty(false); }
+              catch (error) { setSettingsDirty(true); throw error; }
+              finally { setSettingsSaving(false); }
+            }}
             onExport={onExportWorkspace}
             onClearOfflineCopy={onClearOfflineCopy}
             onDeleteAccount={onDeleteAccount}
             aiEnabled={intelligence.aiEnabled}
-            searchQuery={settingsQuery}
-            onAiToggle={(enabled) => onUpdateIntelligence({ ...intelligence, aiEnabled: enabled })}
+            settingsCategory={activeSettingsCategory ?? undefined}
+            onDirtyChange={setPersonalizationDirty}
+            onAiToggle={(enabled) => updateSettingsIntelligence({ ...intelligence, aiEnabled: enabled })}
           />
         </Panel></div>
       )}
+
+      {currentTab === 'Settings' && activeSettingsCategory === 'About & Support' && <Panel title="About & Support" className="page-wide-panel">
+        <div className="settings-about-card"><span className="settings-category-icon"><LifeOSLogo size={24} /></span><div><h3>LifeOS</h3><p>Your personal command centre for planning, habits, goals and everyday progress.</p><small>Web app · Version 0.0.0</small></div></div>
+        <div className="settings-about-links"><button type="button" onClick={() => onSelectTab('Help & Support')}><HelpCircle size={17} />Help &amp; Support<ChevronRight size={16} /></button><p>Privacy policy, terms and external support links can be added when their published destinations are available.</p></div>
+      </Panel>}
+
+      {currentTab === 'Settings' && activeSettingsCategory && (!['Time & Scheduling', 'Appearance & Display', 'Personalisation', 'Privacy & Security', 'Data & Backup', 'AI & Intelligence', 'Accessibility'].includes(activeSettingsCategory) || settingsDirty || profileIsDirty) && <div className="settings-category-actions">
+        <span role="status" className={settingsSaveMessage.startsWith('LifeOS could not') ? 'settings-save-error' : ''}>{settingsDirty || profileIsDirty ? 'You have changes to save.' : settingsSaveMessage || (personalizationDirty ? 'You have changes to save.' : 'Your saved settings are up to date.')}</span>
+        <button type="button" className="primary-action" disabled={settingsSaving || !(settingsDirty || profileIsDirty || personalizationDirty)} onClick={() => void saveSettingsCategory()}><Check size={15} />{settingsSaving ? 'Saving…' : 'Save Changes'}</button>
+      </div>}
 
       {currentTab === 'Help & Support' && (
         <Panel title="How can we help?" className="page-wide-panel">
@@ -809,6 +897,9 @@ export function ReferenceDashboard({
   onExportWorkspace,
   onClearOfflineCopy,
   onDeleteAccount,
+  onSaveSettings,
+  userEmail,
+  onRequestPasswordReset,
   isDashboardLoading,
   isOnline,
   syncStatus,
@@ -1234,6 +1325,8 @@ export function ReferenceDashboard({
               onOpenGoals={onOpenGoals}
               profile={profile}
               userName={userName}
+              userEmail={userEmail}
+              onRequestPasswordReset={onRequestPasswordReset}
               now={now}
               onUpdateProfile={onUpdateProfile}
               intelligence={intelligence}
@@ -1247,6 +1340,7 @@ export function ReferenceDashboard({
               onExportWorkspace={onExportWorkspace}
               onClearOfflineCopy={onClearOfflineCopy}
               onDeleteAccount={onDeleteAccount}
+              onSaveSettings={onSaveSettings}
               calendarDateKey={calendarDateKey}
               calendarView={calendarView}
               onShiftCalendar={shiftCalendar}

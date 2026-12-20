@@ -35,7 +35,7 @@ export function createDefaultPersonalization(): PersonalizationSettings {
   return {
     activeLayoutId: 'layout-personal',
     layouts,
-    theme: { mode: 'dark', accentColor: '#3bd4f5', background: 'image', density: 'comfortable', textSize: 'normal', animations: true },
+    theme: { mode: 'dark', accentColor: '#3bd4f5', background: 'image', density: 'comfortable', textSize: 'normal', animations: true, highContrast: false },
     general: {
       language: 'en', timeZone: 'Africa/Nairobi', dateFormat: 'en-KE', timeFormat: '24h', firstDayOfWeek: 1,
       landingPage: 'Dashboard', navigationStyle: 'expanded', defaultCalendarView: 'month', defaultEventDuration: 60,

@@ -129,6 +129,30 @@ export default function App() {
   const retryCountRef = useRef(0);
   const [retryTick, setRetryTick] = useState(0);
   const getWorkspaceSnapshot = (): WorkspaceState => ({ tasks, events, habits, goals, finance, profile, intelligence, personalization });
+  const saveSettingsNow = async (overrides: Partial<WorkspaceState> = {}) => {
+    if (!authUser?.id || !authToken || !isWorkspaceReady) throw new Error('Sign in and load your LifeOS workspace before saving settings.');
+    const base = currentWorkspaceRef.current ?? getWorkspaceSnapshot();
+    const snapshot = { ...base, ...overrides };
+    if (!isOnline) {
+      await writeOfflineWorkspace({ userId: authUser.id, state: snapshot, revision: workspaceRevisionRef.current, pendingSync: true, savedLocallyAt: new Date().toISOString() });
+      pendingOfflineRef.current = true;
+      setHasPendingSync(true);
+      return;
+    }
+    const operation = saveQueueRef.current.then(async () => {
+      const latest = { ...(currentWorkspaceRef.current ?? snapshot), ...overrides };
+      const revision = await saveState(authToken, latest, workspaceRevisionRef.current);
+      workspaceRevisionRef.current = revision;
+      workspaceBaselineRef.current = JSON.stringify(latest);
+      pendingOfflineRef.current = false;
+      setHasPendingSync(false);
+      setHasSyncConflict(false);
+      setPersistenceError('');
+      await writeOfflineWorkspace({ userId: authUser.id, state: latest, revision, pendingSync: false, savedLocallyAt: new Date().toISOString() }).catch(() => undefined);
+    });
+    saveQueueRef.current = operation.catch(() => undefined);
+    await operation;
+  };
   const currentWorkspaceRef = useRef<WorkspaceState | null>(null);
   currentWorkspaceRef.current = getWorkspaceSnapshot();
   const shouldShowStartupScreen = !isAuthReady || Boolean(authToken && isLoadingState);
@@ -459,6 +483,7 @@ export default function App() {
     document.documentElement.dataset.lifeosDensity = theme.density;
     document.documentElement.dataset.lifeosTextSize = theme.textSize;
     document.documentElement.dataset.lifeosAnimations = theme.animations ? 'on' : 'off';
+    document.documentElement.dataset.lifeosHighContrast = theme.highContrast ? 'on' : 'off';
     document.documentElement.style.setProperty('--lifeos-accent', theme.accentColor);
     document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')?.setAttribute('content', theme.accentColor);
   }, [personalization.theme]);
@@ -1178,6 +1203,7 @@ export default function App() {
         onExportWorkspace={handleExportWorkspace}
         onClearOfflineCopy={clearThisDeviceCopy}
         onDeleteAccount={handleDeleteAccount}
+        onSaveSettings={saveSettingsNow}
         onSelectTab={handleSelectNavTab}
         onToggleTask={handleToggleTask}
         onOpenSearch={() => setIsSearchOpen(true)}
@@ -1192,6 +1218,8 @@ export default function App() {
         onOpenGoals={() => setViewAllModalType('goals')}
         profile={profile}
         userName={authUser?.name ?? 'LifeOS user'}
+        userEmail={authUser?.email ?? ''}
+        onRequestPasswordReset={requestPasswordReset}
         onUpdateProfile={handleUpdateProfile}
         isDashboardLoading={!isAuthReady || (Boolean(authToken) && isLoadingState)}
         isOnline={isOnline}

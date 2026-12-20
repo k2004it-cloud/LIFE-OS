@@ -263,6 +263,7 @@ export interface ThemePreferences {
   density: 'comfortable' | 'compact';
   textSize: 'normal' | 'large';
   animations: boolean;
+  highContrast: boolean;
 }
 
 export interface GeneralPreferences {
