@@ -27,12 +27,23 @@ The app is prepared for Supabase Auth, a row-level-security-protected Supabase t
    - `SUPABASE_SERVICE_ROLE_KEY`
    - `GEMINI_API_KEY`
    - `GEMINI_MODEL` (optional; defaults to `gemini-2.5-flash`)
+   - `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, and `VAPID_SUBJECT` for Web Push
+   - `CRON_SECRET` for the protected reminder dispatcher
 5. Apply them to the Production environment, then redeploy after adding or changing them.
 6. Test registration, sign-in, saving data, AI chat, and sign-out on the deployed site.
 
 The `/api` handlers in `api/` run as Vercel Functions in production. No local server is required for the deployed app.
 
-Automations currently run in the signed-in browser while LifeOS is open and online. Enable rules and notification preferences in **Settings**. Browser delivery requires granting browser permission and is not background web push. A server scheduler and push subscription service have not been configured.
+### Web Push reminders
+
+1. Apply [`supabase/migrations/202612200001_web_push.sql`](./supabase/migrations/202612200001_web_push.sql) to the project. It creates private device subscription and reminder queue tables; the browser has no direct table grants.
+2. Generate a VAPID key pair with `npx web-push generate-vapid-keys`. Set the public and private keys plus a contact `mailto:` address as the three server environment variables above. Keep the private key server-only.
+3. Configure a scheduler to call `GET /api/push/dispatch` every minute with `Authorization: Bearer <CRON_SECRET>`. Vercel Hobby schedules are not frequent enough for minute-level reminders; use Vercel Pro Schedules or an external scheduler that supports this interval. The dispatcher route is included but is not enabled automatically.
+4. In LifeOS Settings, select **Enable push on this device**, grant browser permission, then select **Schedule test reminder**. The test is queued for about one minute later and is delivered by the scheduler. Delivery also depends on browser/OS push support and network availability.
+
+Web Push subscription setup and scheduled test reminders are implemented. Existing task and recurring alarm checks still run in the open app and have not yet been migrated to the server queue. Push delivery is not enabled until the database migration, VAPID keys, and minute-level scheduler are configured.
+
+Automations currently run in the signed-in browser while LifeOS is open and online. Enable rules and notification preferences in **Settings**. Web Push delivery is a separate opt-in device registration and does not automatically convert existing automations into background reminders.
 
 Never put `SUPABASE_SERVICE_ROLE_KEY` in a `VITE_` variable, client code, or a public repository.
 

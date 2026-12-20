@@ -185,3 +185,29 @@ export async function deleteAccount(_token: string): Promise<void> {
   const { error } = await getClient().auth.signOut({ scope: 'local' });
   if (error) throw error;
 }
+
+export async function getWebPushKey(): Promise<string> {
+  const response = await fetch('/api/push/key');
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error((body as { error?: string }).error || 'Web Push is not configured.');
+  return (body as { publicKey: string }).publicKey;
+}
+
+export async function saveWebPushSubscription(subscription: PushSubscription): Promise<void> {
+  const session = await getCurrentSession();
+  const response = await fetch('/api/push/subscription', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
+    body: JSON.stringify({ subscription: subscription.toJSON() }),
+  });
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error((body as { error?: string }).error || 'Could not register this device for push notifications.');
+}
+
+export async function schedulePushTest(): Promise<string> {
+  const session = await getCurrentSession();
+  const response = await fetch('/api/push/test', { method: 'POST', headers: { Authorization: `Bearer ${session.access_token}` } });
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error((body as { error?: string }).error || 'Could not schedule the test reminder.');
+  return (body as { scheduledFor: string }).scheduledFor;
+}

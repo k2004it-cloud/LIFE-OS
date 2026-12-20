@@ -1405,6 +1405,22 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   border-color: var(--lifeos-accent, #38bdf8);
   color: var(--lifeos-accent, #38bdf8);
 }
+.settings-shortcuts button svg { flex: 0 0 auto; color: var(--lifeos-accent, #38bdf8); }
+.notification-permission-row,
+.notification-category-all {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin: 2px 0 10px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.notification-category-all { margin: 8px 0; }
+.notification-category-all label { display: inline-flex; align-items: center; gap: 8px; color: inherit; }
+.notification-category-all input { width: 18px; height: 18px; accent-color: var(--lifeos-accent, #22b6d6); }
+.settings-notification-feedback { margin: 4px 0 10px; color: var(--muted); font-size: 12px; line-height: 1.5; }
 .settings-disclosure,
 .personalization-section {
   scroll-margin-top: 18px;
@@ -1621,6 +1637,99 @@ span.settings-field-hint { display: inline; margin-left: 5px; }
   .widget-size-label { margin-left: 24px; }
   .personalization-savebar { position: static; }
   .personalization-savebar span { flex-basis: 100%; }
+}
+
+/* Mobile settings: use compact cards, predictable stacking, and full-width controls. */
+@media (max-width: 720px) {
+  .selected-page:has(.settings-search) { min-width: 0; }
+  .selected-page:has(.settings-search) > .dashboard-panel { min-width: 0; }
+  .settings-search { width: 100%; max-width: none; min-height: 46px; margin-bottom: 10px; padding-inline: 11px; }
+  .settings-search input { font-size: 14px; }
+  .settings-search-hint { margin-bottom: 10px; }
+  .first-run-card, .setup-guide { gap: 10px; padding: 13px; }
+  .first-run-card h2, .setup-guide h3 { font-size: 17px; line-height: 1.25; }
+  .first-run-card p, .setup-guide p { font-size: 12px; }
+  .setup-guide-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
+  .setup-guide-actions > button { min-width: 0; }
+  .setup-guide-actions > .text-action { grid-column: 1 / -1; justify-self: start; }
+  .settings-disclosure { margin: 9px 0; padding: 11px; border-radius: 10px; }
+  .settings-disclosure > summary { overflow-wrap: anywhere; font-size: 13px; line-height: 1.4; }
+  .settings-disclosure[open] > summary { margin-bottom: 10px; }
+  .page-settings { gap: 12px; }
+  .settings-overview { display: grid; grid-template-columns: 38px minmax(0, 1fr); align-items: center; gap: 3px 10px; padding: 11px; }
+  .settings-overview > span { grid-row: span 2; width: 36px; height: 36px; }
+  .settings-overview h3 { margin: 0; font-size: 14px; }
+  .settings-overview p { grid-column: 2; font-size: 12px; }
+  .page-appearance { width: 100%; max-width: none; min-width: 0; gap: 10px; }
+  .page-appearance > label { display: grid; gap: 5px; margin: 0 !important; font-size: 13px; }
+  .page-appearance input:not([type="checkbox"]), .page-appearance select, .page-appearance textarea { width: 100%; min-width: 0; min-height: 44px; box-sizing: border-box; font-size: 16px; }
+  .page-appearance textarea { min-height: 78px; }
+  .page-appearance .mt-3 { margin-top: 10px; }
+  .page-appearance .flex.flex-wrap { gap: 7px; }
+  .page-appearance .flex.flex-wrap label { min-height: 40px; display: inline-flex; align-items: center; padding: 7px 9px; }
+  .profile-save-feedback { font-size: 12px; }
+  .profile-save-actions { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); width: 100%; }
+  .profile-save-actions button { width: 100%; min-height: 44px; justify-content: center; }
+  .intelligence-settings > label, .automation-rule-list > label { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 9px 12px; padding: 11px; }
+  .intelligence-settings label > span, .automation-rule-list label > span { min-width: 0; }
+  .intelligence-settings strong, .automation-rule-list strong { font-size: 13px; line-height: 1.35; }
+  .intelligence-settings small, .automation-rule-list small { font-size: 12px; line-height: 1.45; }
+  .intelligence-settings > label > select { width: min(44vw, 180px); max-width: 100%; min-width: 0; font-size: 13px; }
+  .alarm-settings-card { padding: 11px; }
+  .alarm-settings-card .settings-history-heading { align-items: flex-start; flex-direction: column; gap: 8px; }
+  .alarm-settings-card .settings-history-heading p { line-height: 1.5; }
+  .alarm-create-form { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+  .alarm-create-form > input, .alarm-create-form > button { width: 100%; min-width: 0; box-sizing: border-box; }
+  .alarm-weekdays { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; }
+  .alarm-weekdays label { min-height: 36px; justify-content: center; border: 1px solid var(--panel-border); border-radius: 8px; }
+  .alarm-device-picker { padding: 11px; }
+  .alarm-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; padding: 10px; }
+  .alarm-row > div { min-width: 0; }
+  .alarm-row > div span { overflow-wrap: anywhere; }
+  .alarm-enabled { grid-column: 1; }
+  .alarm-row > button { grid-column: 2; grid-row: 2; }
+  .settings-history-heading { align-items: flex-start; flex-wrap: wrap; }
+  .settings-history-heading > div { min-width: 0; flex: 1 1 100%; }
+  .notification-category-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+  .notification-category-list label { min-height: 42px; justify-content: flex-start; padding: 8px 10px; }
+  .personalization-center { gap: 10px; }
+  .personalization-section { padding: 12px; border-radius: 10px; }
+  .personalization-section > summary { align-items: flex-start; gap: 10px; }
+  .personalization-section > summary strong { font-size: 15px; line-height: 1.3; }
+  .personalization-section > summary small { font-size: 12px; line-height: 1.4; }
+  .personalization-section-content { margin-top: 11px; }
+  .theme-controls-grid { grid-template-columns: minmax(0, 1fr); gap: 9px; }
+  .layout-toolbar, .inline-create-row, .workflow-schedule-row { align-items: stretch; flex-direction: column; gap: 8px; }
+  .layout-toolbar > label, .workflow-schedule-row > label { min-width: 0; width: 100%; }
+  .inline-create-row > input, .inline-create-row > select, .inline-create-row > button { width: 100%; min-width: 0; box-sizing: border-box; }
+  .layout-widget-row { display: grid; grid-template-columns: 20px minmax(0, 1fr) repeat(3, 36px); gap: 7px; }
+  .layout-widget-row > strong { min-width: 0; flex-basis: auto; overflow-wrap: anywhere; }
+  .layout-widget-row .widget-size-label { grid-column: 2 / -1; justify-content: space-between; margin-left: 0; }
+  .layout-widget-row .widget-size-label select { min-width: 105px; }
+  .layout-widget-row button { width: 36px; min-width: 36px; min-height: 36px; }
+  .workflow-card { min-width: 0; padding: 10px; }
+  .workflow-steps li { flex-wrap: wrap; }
+  .workflow-steps li label { flex-basis: 100%; }
+  .workflow-steps li button { min-height: 36px; }
+  .workflow-card-heading { align-items: stretch; }
+  .workflow-card-heading > label { min-width: 0; }
+  .privacy-actions { align-items: stretch; flex-direction: column; }
+  .privacy-actions button { width: 100%; min-height: 42px; text-align: left; }
+  .personalization-savebar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 10px; }
+  .personalization-savebar span { grid-column: 1 / -1; }
+  .personalization-savebar button { min-height: 42px; justify-content: center; padding: 8px 6px; font-size: 12px; }
+  .personalization-savebar button:last-child { grid-column: 1 / -1; }
+}
+
+@media (max-width: 380px) {
+  .settings-overview { grid-template-columns: 32px minmax(0, 1fr); padding: 9px; }
+  .settings-overview > span { width: 32px; height: 32px; }
+  .alarm-weekdays { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .page-appearance .flex.flex-wrap label { font-size: 11px; }
+  .layout-widget-row { grid-template-columns: 18px minmax(0, 1fr) repeat(3, 32px); gap: 5px; padding: 7px; }
+  .layout-widget-row button { width: 34px; min-width: 34px; }
+  .personalization-savebar { grid-template-columns: minmax(0, 1fr); }
+  .personalization-savebar span, .personalization-savebar button:last-child { grid-column: 1; }
 }
 
 /* Phase 5 reliability surfaces */

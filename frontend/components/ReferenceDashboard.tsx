@@ -38,6 +38,7 @@ import { getDailyProgress, getPriorityTasks } from '../dashboardMetrics';
 import { getCalendarItemsOnDate, getFinanceSummary, getGoalProgress, getHabitAnalytics, getTaskSummary, isTaskCompletedOnDate } from '../data/moduleMetrics';
 import { buildLifeInsights } from '../data/intelligence';
 import { PersonalizationCenter } from './PersonalizationCenter';
+import { getWebPushKey, saveWebPushSubscription, schedulePushTest } from '../api';
 
 type CalendarView = 'month' | 'week' | 'day';
 
@@ -349,11 +350,47 @@ function SelectedPage({
   const [alarmLabel, setAlarmLabel] = useState('Alarm');
   const [alarmTime, setAlarmTime] = useState('07:00');
   const [alarmDays, setAlarmDays] = useState<number[]>([1, 2, 3, 4, 5]);
+  const [notificationFeedback, setNotificationFeedback] = useState('');
+  const [pushBusy, setPushBusy] = useState(false);
   const [profileDraft, setProfileDraft] = useState<LifeProfile>(profile);
   const [profileExpanded, setProfileExpanded] = useState(!profile.onboardingComplete);
   const [profileSaveMessage, setProfileSaveMessage] = useState('');
   const [settingsSearch, setSettingsSearch] = useState('');
   const [setupStep, setSetupStep] = useState(0);
+
+  const enableWebPush = async () => {
+    setPushBusy(true);
+    setNotificationFeedback('');
+    try {
+      if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) throw new Error('Push notifications are not supported by this browser.');
+      if (!window.isSecureContext) throw new Error('Push notifications need HTTPS.');
+      const permission = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission();
+      if (permission !== 'granted') throw new Error('Notification permission was not granted. Check this site’s browser settings.');
+      const registration = await navigator.serviceWorker.ready;
+      let subscription = await registration.pushManager.getSubscription();
+      if (!subscription) {
+        const keyResponse = await getWebPushKey();
+        const padding = '='.repeat((4 - keyResponse.length % 4) % 4);
+        const raw = atob((keyResponse + padding).replace(/-/g, '+').replace(/_/g, '/'));
+        const key = Uint8Array.from(raw, (character) => character.charCodeAt(0));
+        subscription = await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+      }
+      await saveWebPushSubscription(subscription);
+      setNotificationFeedback('Push is enabled for this browser. Use the scheduled test below to check delivery.');
+    } catch (error) {
+      setNotificationFeedback(error instanceof Error ? error.message : 'Could not enable push on this browser.');
+    } finally { setPushBusy(false); }
+  };
+
+  const sendScheduledPushTest = async () => {
+    setPushBusy(true);
+    try {
+      const scheduledFor = await schedulePushTest();
+      setNotificationFeedback(`Test reminder queued for ${new Date(scheduledFor).toLocaleTimeString()}. Keep this browser registered; delivery depends on the configured server scheduler.`);
+    } catch (error) {
+      setNotificationFeedback(error instanceof Error ? error.message : 'Could not queue the test reminder.');
+    } finally { setPushBusy(false); }
+  };
   const settingsQuery = settingsSearch.trim().toLowerCase();
   const settingsGroups = ['profile identity age role goal challenge support areas day check-in', 'notifications alarms assistant ringtone sound browser popup', 'automation rules deadline daily briefing habit budget goal progress finance', 'notification categories history activity', 'mode navigation widget dashboard layout shortcut actions', 'theme appearance colour color animation density text size background', 'timezone time zone date format week start reminder calendar productivity focus planning limits workload breaks', 'adaptive suggestions ai recommendation intelligence personal workflows routine schedule privacy account export offline copy delete data storage'];
   const settingsMatches = (...terms: string[]) => !settingsQuery || settingsQuery.split(/\s+/).every((word) => terms.join(' ').toLowerCase().includes(word));
@@ -552,11 +589,12 @@ function SelectedPage({
           {!settingsQuery && <p className="settings-search-hint">Settings are grouped by purpose. Open a section to see its options; search filters sections as you type.</p>}
           {!settingsQuery && <nav className="settings-shortcuts" aria-label="Settings sections">
             <span>Jump to</span>
-            <button type="button" onClick={() => jumpToSettings('profile-settings')}>Profile</button>
-            <button type="button" onClick={() => jumpToSettings('notification-settings')}>Notifications</button>
-            <button type="button" onClick={() => jumpToSettings('automation-settings')}>Automations</button>
-            <button type="button" onClick={() => jumpToSettings('personalisation-settings')}>Personalise</button>
-            <button type="button" onClick={() => jumpToSettings('privacy-settings')}>Privacy &amp; account</button>
+            <button type="button" onClick={() => jumpToSettings('profile-settings')}><ShieldCheck size={15} />Profile</button>
+            <button type="button" onClick={() => jumpToSettings('notification-settings')}><Bell size={15} />Notifications</button>
+            <button type="button" onClick={() => jumpToSettings('automation-settings')}><Activity size={15} />Automations</button>
+            <button type="button" onClick={() => jumpToSettings('personalisation-settings')}><Settings2 size={15} />Personalise</button>
+            <button type="button" onClick={() => jumpToSettings('privacy-settings')}><ShieldCheck size={15} />Privacy &amp; account</button>
+            <button type="button" onClick={() => onSelectTab('Help & Support')}><HelpCircle size={15} />Help</button>
           </nav>}
           {settingsQuery && !hasMatchingSettings && <p className="settings-search-empty" role="status">No setting groups match “{settingsSearch}”. Try a broader word such as “alarm”, “theme”, or “account”.</p>}
           <details id="profile-settings" className="settings-disclosure" hidden={!settingsMatches('profile identity age role goal challenge support areas day check-in')} open={profileExpanded} onToggle={(event) => setProfileExpanded(event.currentTarget.open)}>
@@ -638,16 +676,30 @@ function SelectedPage({
           <details id="notification-settings" className="settings-disclosure" open={!!settingsQuery && settingsMatches('notifications alarms assistant ringtone sound browser popup')} hidden={!settingsMatches('notifications alarms assistant ringtone sound browser popup')}><summary>{intelligence.alarms.length ? `Notifications and alarms · ${intelligence.alarms.filter((alarm) => alarm.enabled).length} alarms on · ${intelligence.alarmSound === 'lifeos' ? 'LifeOS classic' : intelligence.alarmSound === 'device' ? deviceSoundName || 'Device sound' : intelligence.alarmSound}` : `Notifications and alarms · ${intelligence.alarmSound === 'lifeos' ? 'LifeOS classic' : intelligence.alarmSound === 'device' ? deviceSoundName || 'Device sound' : intelligence.alarmSound}`}</summary>
           <div className="intelligence-settings">
             <label><span><strong>AI assistant</strong><small>Allow the assistant to use relevant parts of your workspace when you ask.</small></span><input type="checkbox" checked={intelligence.aiEnabled} onChange={(event) => onUpdateIntelligence({ ...intelligence, aiEnabled: event.target.checked })} /></label>
-            <label><span><strong>Browser notifications</strong><small>Shown while LifeOS is open. Background push is not configured.</small></span><input type="checkbox" checked={intelligence.browserNotifications} onChange={async (event) => {
-              if (event.target.checked && 'Notification' in window && Notification.permission === 'default') await Notification.requestPermission();
-              const granted = !event.target.checked || !('Notification' in window) || Notification.permission === 'granted';
-              onUpdateIntelligence({ ...intelligence, browserNotifications: event.target.checked && granted });
+            <label><span><strong>Browser notifications</strong><small>Site-open alerts use browser permission. Push reminders can arrive after LifeOS closes once this device and a server scheduler are configured.</small></span><input type="checkbox" checked={intelligence.browserNotifications} onChange={async (event) => {
+              const enabled = event.target.checked;
+              setNotificationFeedback('');
+              if (!enabled) { onUpdateIntelligence({ ...intelligence, browserNotifications: false }); return; }
+              if (!('Notification' in window)) { setNotificationFeedback('This browser does not support browser notifications. In-app pop-ups can still be used.'); return; }
+              let permission = Notification.permission;
+              try { if (permission === 'default') permission = await Notification.requestPermission(); }
+              catch { setNotificationFeedback('The browser could not request notification permission. Check its site settings and try again.'); return; }
+              if (permission !== 'granted') { setNotificationFeedback('Notifications are blocked. Allow them for LifeOS in your browser settings, then try again.'); return; }
+              onUpdateIntelligence({ ...intelligence, browserNotifications: true });
+              setNotificationFeedback('Browser notifications are enabled.');
             }} /></label>
+            <div className="notification-permission-row"><span>Background push for this browser</span><button type="button" className="text-action" onClick={() => void enableWebPush()} disabled={pushBusy}>{pushBusy ? 'Working…' : 'Enable push on this device'}</button></div>
+            <div className="notification-permission-row"><span>Queues a real server-delivered push for about one minute from now.</span><button type="button" className="text-action" onClick={() => void sendScheduledPushTest()} disabled={pushBusy}>Schedule test reminder</button></div>
+            <div className="notification-permission-row"><span>{'Notification' in window ? `Browser permission: ${Notification.permission}` : 'Browser notifications are not supported here'}</span><button type="button" className="text-action" disabled={!intelligence.browserNotifications || !('Notification' in window) || Notification.permission !== 'granted'} onClick={() => {
+              try { new Notification('LifeOS test notification', { body: 'Browser notifications are working on this device.' }); setNotificationFeedback('Test notification sent.'); }
+              catch { setNotificationFeedback('The browser could not show a notification. Check its permission settings.'); }
+            }}>Send test notification</button></div>
+            {notificationFeedback && <p className="settings-notification-feedback" role="status">{notificationFeedback}</p>}
             <label><span><strong>In-app pop-ups</strong><small>Show reminder cards while LifeOS is open.</small></span><input type="checkbox" checked={intelligence.popupNotifications} onChange={(event) => onUpdateIntelligence({ ...intelligence, popupNotifications: event.target.checked })} /></label>
             <label><span><strong>Default alarm ringtone</strong><small>Choose a built-in LifeOS tone or a sound file saved on this device.</small></span><select value={intelligence.alarmSound} onChange={(event) => onUpdateIntelligence({ ...intelligence, alarmSound: event.target.value as IntelligenceSettings['alarmSound'] })}><option value="lifeos">LifeOS classic</option><option value="gentle">Gentle</option><option value="digital">Digital</option><option value="device" disabled={!deviceSoundName}>{deviceSoundName ? "Selected device sound" : "Device sound unavailable here"}</option><option value="silent">Silent</option></select></label>
             <div className="alarm-device-picker"><label><span><strong>Choose audio from this device</strong><small>MP3, WAV, OGG, M4A, AAC, or WebM · up to 5 MB and 30 seconds. Saved only in this browser.</small></span><input type="file" accept="audio/*,.mp3,.wav,.ogg,.oga,.m4a,.aac,.webm" onChange={(event) => { const file = event.target.files?.[0] ?? null; event.target.value = ''; if (file) onSelectDeviceSound(file); }} /></label>{deviceSoundName && <div className="alarm-device-selected"><span>Using {deviceSoundName}</span><button type="button" className="text-action" onClick={() => onSelectDeviceSound(null)}>Remove</button></div>}{deviceSoundError && <p className="alarm-device-error" role="alert">{deviceSoundError}</p>}</div>
             <div className="alarm-settings-card"><div className="settings-history-heading"><div><h3 className="settings-section-title">Alarms</h3><p>Alarms can sound only while LifeOS is open in this browser. The operating system and device volume control final loudness.</p></div><button type="button" className="text-action" onClick={onPreviewAlarmSound}>Test alarm sound</button></div>
-              <form className="alarm-create-form" onSubmit={(event) => { event.preventDefault(); if (!alarmDays.length) return; onPreviewAlarmSound(); onUpdateIntelligence({ ...intelligence, alarms: [...intelligence.alarms, { id: 'alarm-' + Date.now(), label: alarmLabel.trim() || 'Alarm', time: alarmTime, weekdays: alarmDays, enabled: true }] }); }}><input aria-label="Alarm name" value={alarmLabel} onChange={(event) => setAlarmLabel(event.target.value)} maxLength={48} /><input aria-label="Alarm time" type="time" value={alarmTime} onChange={(event) => setAlarmTime(event.target.value)} /><button className="panel-action" type="submit" disabled={!alarmDays.length}><Plus size={14} /> Add alarm</button><div className="alarm-weekdays">{['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((day, index) => <label key={day}><input type="checkbox" checked={alarmDays.includes(index)} onChange={(event) => setAlarmDays((days) => event.target.checked ? [...days, index].sort() : days.filter((item) => item !== index))} />{day}</label>)}</div></form>
+              <form className="alarm-create-form" onSubmit={(event) => { event.preventDefault(); if (!alarmDays.length) return; onPreviewAlarmSound(); onUpdateIntelligence({ ...intelligence, alarms: [...intelligence.alarms, { id: 'alarm-' + Date.now(), label: alarmLabel.trim() || 'Alarm', time: alarmTime, weekdays: alarmDays, enabled: true }] }); }}><input aria-label="Alarm name" placeholder="e.g. Morning routine" value={alarmLabel === 'Alarm' ? '' : alarmLabel} onChange={(event) => setAlarmLabel(event.target.value || 'Alarm')} maxLength={48} /><input aria-label="Alarm time" type="time" value={alarmTime} onChange={(event) => setAlarmTime(event.target.value)} /><button className="panel-action" type="submit" disabled={!alarmDays.length}><Plus size={14} /> Add alarm</button><div className="alarm-weekdays">{['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((day, index) => <label key={day}><input type="checkbox" checked={alarmDays.includes(index)} onChange={(event) => setAlarmDays((days) => event.target.checked ? [...days, index].sort() : days.filter((item) => item !== index))} />{day}</label>)}</div></form>
               {intelligence.alarms.length ? <div className="alarm-list">{intelligence.alarms.map((alarm) => <div className="alarm-row" key={alarm.id}><div><strong>{alarm.time}</strong><span>{alarm.label} ? {alarm.weekdays.map((day) => ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][day]).join(', ') || 'No repeat days'}</span></div><label className="alarm-enabled"><input type="checkbox" checked={alarm.enabled} onChange={(event) => onUpdateIntelligence({ ...intelligence, alarms: intelligence.alarms.map((item) => item.id === alarm.id ? { ...item, enabled: event.target.checked } : item) })} />Enabled</label><button type="button" className="text-action" onClick={() => onUpdateIntelligence({ ...intelligence, alarms: intelligence.alarms.filter((item) => item.id !== alarm.id) })}>Delete</button></div>)}</div> : <p className="empty-state">No alarms set. Add one above.</p>}
             </div>
             <label><span><strong>Automation notification timing</strong><small>Choose immediate automation alerts or one daily summary at 8 pm East Africa time.</small></span><select value={intelligence.notificationFrequency} onChange={(event) => onUpdateIntelligence({ ...intelligence, notificationFrequency: event.target.value as IntelligenceSettings['notificationFrequency'] })}><option value="immediate">Immediate</option><option value="daily-digest">Daily digest</option></select></label>
@@ -670,6 +722,8 @@ function SelectedPage({
           </details>
           <details className="settings-disclosure" open={!!settingsQuery && settingsMatches('notification categories history activity')} hidden={!settingsMatches('notification categories history activity')}><summary>Notification categories and history</summary>
           <h3 className="settings-section-title">Notification categories</h3>
+          <p className="settings-inline-help">Choose which types of reminders LifeOS may create. These controls do not enable background delivery.</p>
+          <div className="notification-category-all"><label><input type="checkbox" checked={Object.values(intelligence.notificationCategories).every(Boolean)} onChange={(event) => onUpdateIntelligence({ ...intelligence, notificationCategories: Object.fromEntries(Object.keys(intelligence.notificationCategories).map((category) => [category, event.target.checked])) as IntelligenceSettings['notificationCategories'] })} />Enable all categories</label><button type="button" className="text-action" onClick={() => onUpdateIntelligence({ ...intelligence, notificationCategories: Object.fromEntries(Object.keys(intelligence.notificationCategories).map((category) => [category, false])) as IntelligenceSettings['notificationCategories'] })}>Turn all off</button></div>
           <div className="notification-category-list">
             {(['tasks', 'calendar', 'habits', 'finance', 'goals', 'briefing'] as const).map((category) => <label key={category}><input type="checkbox" checked={intelligence.notificationCategories[category]} onChange={(event) => onUpdateIntelligence({ ...intelligence, notificationCategories: { ...intelligence.notificationCategories, [category]: event.target.checked } })} />{category[0].toUpperCase() + category.slice(1)}</label>)}
           </div>

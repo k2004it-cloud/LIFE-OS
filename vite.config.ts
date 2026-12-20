@@ -11,7 +11,7 @@ export default defineConfig(() => {
       tailwindcss(),
       VitePWA({
         registerType: 'prompt',
-        includeAssets: ['pwa-192.png', 'pwa-512.png', 'apple-touch-icon.png', 'lifeos-logo.svg', 'lifeos-background-high-quality.webp'],
+        includeAssets: ['pwa-192.png', 'pwa-512.png', 'apple-touch-icon.png', 'lifeos-logo.svg', 'lifeos-background-high-quality.webp', 'push-events.js'],
         manifest: {
           name: 'LifeOS - Live Smarter. Achieve More.',
           short_name: 'LifeOS',
@@ -28,6 +28,7 @@ export default defineConfig(() => {
           ],
         },
         workbox: {
+          importScripts: ['push-events.js'],
           globPatterns: ['**/*.{js,css,html,ico,png,svg,webp}'],
           globIgnores: ['**/assets/aistudio/image_7bce2911.png'],
           cleanupOutdatedCaches: true,
