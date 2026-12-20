@@ -1087,9 +1087,10 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .settings-back-button { display: inline-flex; align-items: center; gap: 7px; width: fit-content; padding: 5px 0; border: 0; color: var(--lifeos-accent, #38bdf8); background: transparent; font-size: 12px; font-weight: 700; cursor: pointer; }
 .settings-back-button svg { transform: rotate(180deg); }
 .settings-category-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 12px 0 22px; padding: 12px 14px; border: 1px solid var(--panel-border); border-radius: 10px; background: var(--panel-bg); }
-.settings-category-actions > span { color: var(--muted); font-size: 12px; }
+.selected-page > .settings-category-actions { grid-column: 1 / -1; width: 100%; box-sizing: border-box; }
+.settings-category-actions > span { min-width: 0; flex: 1 1 auto; color: var(--muted); font-size: 12px; }
 .settings-category-actions .settings-save-error { color: #fca5a5; }
-.settings-category-actions .primary-action { min-height: 40px; display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 8px 14px; border: 0; border-radius: 8px; color: #fff; background: #1664d9; font-weight: 700; cursor: pointer; }
+.settings-category-actions .primary-action { min-height: 40px; min-width: 140px; flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 8px 14px; border: 0; border-radius: 8px; color: #fff; background: #1664d9; font-weight: 700; white-space: nowrap; cursor: pointer; }
 .settings-category-actions .primary-action:disabled { cursor: not-allowed; opacity: .55; }
 .settings-about-card { display: flex; align-items: flex-start; gap: 14px; padding: 16px; border: 1px solid var(--panel-border); border-radius: 11px; background: var(--panel-bg); }
 .settings-about-card h3 { margin: 0 0 4px; color: #eef5ff; }
@@ -1773,6 +1774,79 @@ span.settings-field-hint { display: inline; margin-left: 5px; }
   .layout-widget-row button { width: 34px; min-width: 34px; }
   .personalization-savebar { grid-template-columns: minmax(0, 1fr); }
   .personalization-savebar span, .personalization-savebar button:last-child { grid-column: 1; }
+}
+
+/* Settings category layouts across desktop, tablet, and phone widths. */
+#personalisation-settings { grid-column: 1 / -1; min-width: 0; width: 100%; }
+#personalisation-settings > .page-wide-panel { width: 100%; min-width: 0; box-sizing: border-box; }
+.selected-page > .settings-category-header,
+.selected-page > .settings-category-actions { min-width: 0; }
+.settings-category-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); }
+.settings-category-card:focus-visible,
+.settings-back-button:focus-visible,
+.settings-about-links button:focus-visible { outline: 3px solid var(--lifeos-accent, #38bdf8); outline-offset: 3px; }
+.settings-disclosure,
+.settings-disclosure > *,
+.personalization-center,
+.personalization-section { min-width: 0; }
+.intelligence-settings > label,
+.automation-rule-list > label,
+.notification-permission-row,
+.settings-history-heading,
+.notification-category-all,
+.alarm-device-picker > label,
+.alarm-row { min-width: 0; }
+.intelligence-settings > label > span,
+.automation-rule-list > label > span,
+.notification-permission-row > span,
+.settings-history-heading > div { overflow-wrap: anywhere; }
+.settings-category-actions { flex-wrap: wrap; }
+.settings-category-actions > span { overflow-wrap: anywhere; }
+.settings-category-actions .primary-action { max-width: 100%; }
+
+@media (max-width: 900px) {
+  .settings-category-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .settings-category-card { padding: 12px; }
+  .settings-category-card > svg { width: 16px; }
+  .settings-category-copy strong { font-size: 13px; }
+  .settings-category-copy small { font-size: 11px; }
+  .settings-category-actions { align-items: stretch; }
+  .settings-category-actions > span { flex-basis: 100%; }
+  .settings-history-heading { align-items: flex-start; }
+  .settings-history-heading > button { flex: 0 0 auto; }
+}
+
+@media (max-width: 720px) {
+  .settings-category-grid { grid-template-columns: minmax(0, 1fr); }
+  .settings-category-header > div { align-items: flex-start; }
+  .settings-category-header h2 { font-size: 17px; line-height: 1.3; }
+  .settings-category-header p { line-height: 1.45; }
+  .settings-category-actions { align-items: stretch; flex-direction: column; }
+  .settings-category-actions .primary-action { width: 100%; }
+  .notification-permission-row,
+  .notification-category-all,
+  .settings-history-heading { align-items: flex-start; flex-wrap: wrap; }
+  .notification-permission-row > span,
+  .settings-history-heading > div,
+  .settings-history-heading > p { flex: 1 1 100%; }
+  .notification-category-all > button,
+  .settings-history-heading > button { align-self: flex-start; }
+  .automation-history-row { grid-template-columns: minmax(0, 1fr); gap: 5px; }
+}
+
+@media (max-width: 420px) {
+  .settings-category-card { gap: 9px; padding: 10px; }
+  .settings-category-icon { width: 36px; height: 36px; flex-basis: 36px; }
+  .settings-category-copy strong { font-size: 12px; }
+  .settings-category-copy small { font-size: 11px; }
+  .settings-category-actions { padding: 10px; }
+  .settings-disclosure { padding: 10px; }
+  .notification-category-list { grid-template-columns: minmax(0, 1fr); }
+  .alarm-create-form { grid-template-columns: minmax(0, 1fr); }
+  .alarm-create-form > button,
+  .alarm-weekdays { grid-column: 1; }
+  .settings-history-heading > button,
+  .notification-category-all > button { min-height: 40px; }
 }
 
 /* Phase 5 reliability surfaces */
