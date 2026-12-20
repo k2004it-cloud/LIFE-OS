@@ -1361,6 +1361,61 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   .urgent-reminder-copy { flex-basis: 100%; }
 }
 
+/* Settings is a long-form page. Keep its panels full-width at every breakpoint. */
+.selected-page:has(.settings-search) {
+  display: block;
+  width: min(1600px, 100%);
+  min-width: 0;
+}
+.selected-page:has(.settings-search) > .dashboard-panel,
+.selected-page:has(.settings-search) > div > .dashboard-panel {
+  width: 100%;
+  min-width: 0;
+  margin: 0 0 16px;
+}
+.selected-page:has(.settings-search) .panel-heading h2 {
+  overflow-wrap: normal;
+  word-break: normal;
+}
+.settings-shortcuts {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 16px;
+}
+.settings-shortcuts > span {
+  margin-right: 2px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 650;
+}
+.settings-shortcuts button {
+  min-height: 38px;
+  padding: 7px 12px;
+  border: 1px solid var(--panel-border);
+  border-radius: 999px;
+  color: inherit;
+  background: var(--panel-bg);
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.settings-shortcuts button:hover {
+  border-color: var(--lifeos-accent, #38bdf8);
+  color: var(--lifeos-accent, #38bdf8);
+}
+.settings-disclosure,
+.personalization-section {
+  scroll-margin-top: 18px;
+}
+
+@media (max-width: 720px) {
+  .settings-shortcuts { gap: 6px; }
+  .settings-shortcuts > span { flex-basis: 100%; }
+  .settings-shortcuts button { min-height: 40px; padding-inline: 11px; }
+}
+
 @media (max-width: 380px) {
   .lifeos-app { padding-right: 7px; padding-left: 7px; }
   .lifeos-header { padding-right: 2px; padding-left: 2px; }

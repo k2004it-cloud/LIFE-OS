@@ -243,7 +243,7 @@ export function PersonalizationCenter({ value, onSave, onExport, onClearOfflineC
         {draft.workflows.length ? <div className="workflow-list">{draft.workflows.map((workflow) => <WorkflowEditor key={workflow.id} workflow={workflow} update={(transform) => updateWorkflow(workflow.id, transform)} remove={() => setDraft((previous) => ({ ...previous, workflows: previous.workflows.filter((item) => item.id !== workflow.id) }))} onNavigate={(destination) => window.dispatchEvent(new CustomEvent('lifeos:navigate', { detail: destination }))} />)}</div> : <p className="personalization-empty">No workflows yet. Choose a template to create a routine.</p>}
       </PanelSection>
 
-      <PanelSection title="Privacy and your account" description="Export your records, manage this device’s offline copy, or review account actions." searchQuery={searchQuery} keywords="privacy account export offline copy delete data storage">
+      <PanelSection id="privacy-settings" title="Privacy and your account" description="Export your records, manage this device’s offline copy, or review account actions." searchQuery={searchQuery} keywords="privacy account export offline copy delete data storage">
         <p className="privacy-note">LifeOS syncs workspace data to your signed-in account when online and keeps a local IndexedDB copy for offline use. That copy belongs to this browser profile and uses the browser’s own storage protections.</p>
         <div className="privacy-actions"><button type="button" onClick={onExport}>Export my LifeOS data</button><button type="button" onClick={onClearOfflineCopy}>Clear this device’s offline copy</button><button type="button" className="delete-account-button" onClick={() => { setDeleteOpen(true); setDeleteConfirmation(''); setDeleteError(''); }}>Delete account and data</button></div>
       </PanelSection>
@@ -255,14 +255,14 @@ export function PersonalizationCenter({ value, onSave, onExport, onClearOfflineC
   );
 }
 
-function PanelSection({ title, description, children, searchQuery = '', keywords = '' }: { title: string; description: string; children: ReactNode; searchQuery?: string; keywords?: string }) {
+function PanelSection({ id, title, description, children, searchQuery = '', keywords = '' }: { id?: string; title: string; description: string; children: ReactNode; searchQuery?: string; keywords?: string }) {
   const query = searchQuery.trim().toLowerCase();
   const searchable = `${title} ${description} ${keywords}`.toLowerCase();
   const matches = !query || query.split(/\s+/).every((word) => searchable.includes(word));
   const [open, setOpen] = useState(title === 'Life modes' || title === 'Dashboard layouts');
   useEffect(() => { if (query && matches) setOpen(true); }, [query, matches]);
   if (!matches) return null;
-  return <details className="personalization-section" open={open} onToggle={(event) => setOpen(event.currentTarget.open)}><summary><span><strong>{title}</strong><small>{description}</small></span><ChevronDown size={18} aria-hidden="true" /></summary><div className="personalization-section-content">{children}</div></details>;
+  return <details id={id} className="personalization-section" open={open} onToggle={(event) => setOpen(event.currentTarget.open)}><summary><span><strong>{title}</strong><small>{description}</small></span><ChevronDown size={18} aria-hidden="true" /></summary><div className="personalization-section-content">{children}</div></details>;
 }
 
 function WorkflowEditor({ workflow, update, remove, onNavigate }: { workflow: PersonalWorkflow; update: (transform: (workflow: PersonalWorkflow) => PersonalWorkflow) => void; remove: () => void; onNavigate: (destination: NavItem) => void }) {

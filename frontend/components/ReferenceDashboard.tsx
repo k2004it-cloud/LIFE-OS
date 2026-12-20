@@ -550,6 +550,14 @@ function SelectedPage({
             <div className="setup-guide-progress" aria-label={`Setup guide step ${setupStep + 1} of 3`}><i style={{ width: `${((setupStep + 1) / 3) * 100}%` }} /></div>
           </section>}
           {!settingsQuery && <p className="settings-search-hint">Settings are grouped by purpose. Open a section to see its options; search filters sections as you type.</p>}
+          {!settingsQuery && <nav className="settings-shortcuts" aria-label="Settings sections">
+            <span>Jump to</span>
+            <button type="button" onClick={() => jumpToSettings('profile-settings')}>Profile</button>
+            <button type="button" onClick={() => jumpToSettings('notification-settings')}>Notifications</button>
+            <button type="button" onClick={() => jumpToSettings('automation-settings')}>Automations</button>
+            <button type="button" onClick={() => jumpToSettings('personalisation-settings')}>Personalise</button>
+            <button type="button" onClick={() => jumpToSettings('privacy-settings')}>Privacy &amp; account</button>
+          </nav>}
           {settingsQuery && !hasMatchingSettings && <p className="settings-search-empty" role="status">No setting groups match “{settingsSearch}”. Try a broader word such as “alarm”, “theme”, or “account”.</p>}
           <details id="profile-settings" className="settings-disclosure" hidden={!settingsMatches('profile identity age role goal challenge support areas day check-in')} open={profileExpanded} onToggle={(event) => setProfileExpanded(event.currentTarget.open)}>
           <summary>{profileDraft.role ? `Your profile · ${profileDraft.role}${profileDraft.primaryGoal ? ` · ${profileDraft.primaryGoal}` : ''}` : 'Your profile · Add your role and main focus'}</summary>
@@ -642,7 +650,7 @@ function SelectedPage({
             <label><span><strong>Automation notification timing</strong><small>Choose immediate automation alerts or one daily summary at 8 pm East Africa time.</small></span><select value={intelligence.notificationFrequency} onChange={(event) => onUpdateIntelligence({ ...intelligence, notificationFrequency: event.target.value as IntelligenceSettings['notificationFrequency'] })}><option value="immediate">Immediate</option><option value="daily-digest">Daily digest</option></select></label>
           </div>
           </details>
-          <details className="settings-disclosure" open={!!settingsQuery && settingsMatches('automation rules deadline daily briefing habit budget goal progress finance')} hidden={!settingsMatches('automation rules deadline daily briefing habit budget goal progress finance')}><summary>Automation rules · {intelligence.automationRules.filter((rule) => rule.enabled).length} enabled</summary>
+          <details id="automation-settings" className="settings-disclosure" open={!!settingsQuery && settingsMatches('automation rules deadline daily briefing habit budget goal progress finance')} hidden={!settingsMatches('automation rules deadline daily briefing habit budget goal progress finance')}><summary>Automation rules · {intelligence.automationRules.filter((rule) => rule.enabled).length} enabled</summary>
           <div className="automation-rule-list">
             {[
               ['deadline-reminders', 'Upcoming task deadlines', 'Notify me when an incomplete task is due within 24 hours.'],
