@@ -1409,6 +1409,35 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .personalization-section {
   scroll-margin-top: 18px;
 }
+.settings-first-time-tip {
+  display: grid;
+  gap: 3px;
+  margin: 10px 0 14px;
+  padding: 11px 13px;
+  border-left: 3px solid var(--lifeos-accent, #38bdf8);
+  border-radius: 8px;
+  color: var(--muted);
+  background: color-mix(in srgb, var(--lifeos-accent, #38bdf8) 8%, var(--panel-bg));
+  font-size: 12px;
+  line-height: 1.5;
+}
+.settings-first-time-tip strong { color: inherit; font-size: 13px; }
+.settings-field-hint {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 450;
+  line-height: 1.45;
+}
+span.settings-field-hint { display: inline; margin-left: 5px; }
+.settings-inline-help {
+  margin: 0 0 10px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.personalization-section-content > .settings-inline-help { padding: 9px 11px; border-radius: 8px; background: color-mix(in srgb, var(--lifeos-accent, #38bdf8) 6%, var(--panel-bg)); }
 
 @media (max-width: 720px) {
   .settings-shortcuts { gap: 6px; }

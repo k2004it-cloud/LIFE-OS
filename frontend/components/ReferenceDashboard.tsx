@@ -585,9 +585,10 @@ function SelectedPage({
               }}
             >
               <h3>Personal profile</h3>
-              <p>Update the answers LifeOS uses to personalise your recommendations.</p>
+              <p>Answer what you can. Every field is optional, and you can change these answers later.</p>
+              <div className="settings-first-time-tip"><strong>Not sure what to write?</strong><span>Choose the closest option or leave a field blank. Short answers work best.</span></div>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <label className="text-xs font-bold text-slate-200">Age range
+                <label className="text-xs font-bold text-slate-200">Age range <span className="settings-field-hint">Optional</span>
                   <select name="ageRange" value={profileDraft.ageRange} onChange={(event) => updateProfileDraft({ ageRange: event.target.value })} className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2">
                     <option value="">Prefer not to say</option><option>Under 18</option><option>18-24</option><option>25-34</option><option>35-44</option><option>45-54</option><option>55+</option>
                   </select>
@@ -598,14 +599,16 @@ function SelectedPage({
                   </select>
                 </label>
               </div>
-              <label className="mt-3 block text-xs font-bold text-slate-200">Main goal
-                <input name="primaryGoal" value={profileDraft.primaryGoal} onChange={(event) => updateProfileDraft({ primaryGoal: event.target.value })} className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2" />
+              <label className="mt-3 block text-xs font-bold text-slate-200">What would you like help with?
+                <input name="primaryGoal" value={profileDraft.primaryGoal} onChange={(event) => updateProfileDraft({ primaryGoal: event.target.value })} placeholder="For example: finish my studies or save for a home" className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2" />
+                <small className="settings-field-hint">One goal is enough. You can also skip this.</small>
               </label>
-              <label className="mt-3 block text-xs font-bold text-slate-200">Biggest challenge
-                <textarea name="biggestChallenge" value={profileDraft.biggestChallenge} onChange={(event) => updateProfileDraft({ biggestChallenge: event.target.value })} rows={2} className="mt-1 w-full resize-none rounded-lg border border-slate-200 px-3 py-2" />
+              <label className="mt-3 block text-xs font-bold text-slate-200">What usually gets in the way?
+                <textarea name="biggestChallenge" value={profileDraft.biggestChallenge} onChange={(event) => updateProfileDraft({ biggestChallenge: event.target.value })} placeholder="For example: I get distracted or I find it hard to plan my week" rows={2} className="mt-1 w-full resize-none rounded-lg border border-slate-200 px-3 py-2" />
               </label>
               <div className="mt-3">
-                <span className="text-xs font-bold text-slate-200">Support areas</span>
+                <span className="text-xs font-bold text-slate-200">What would you like support with?</span>
+                <small className="settings-field-hint">Choose any that fit. There are no wrong answers.</small>
                 <div className="mt-2 flex flex-wrap gap-2">
                   {['Time management', 'Focus', 'Wellbeing', 'Money', 'Study', 'Career', 'Relationships'].map((area) => (
                     <label key={area} className="rounded-full border border-slate-200 px-3 py-1.5 text-xs">
@@ -615,10 +618,10 @@ function SelectedPage({
                 </div>
               </div>
               <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <label className="text-xs font-bold text-slate-200">Typical day
+                <label className="text-xs font-bold text-slate-200">When do you usually have the most energy?
                   <select name="dailyRhythm" value={profileDraft.dailyRhythm} onChange={(event) => updateProfileDraft({ dailyRhythm: event.target.value })} className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2"><option value="">Choose one</option><option>Mostly mornings</option><option>Mostly afternoons</option><option>Mostly evenings</option><option>Varies each day</option></select>
                 </label>
-                <label className="text-xs font-bold text-slate-200">Check-in
+                <label className="text-xs font-bold text-slate-200">How often should LifeOS check in?
                   <select name="preferredCheckIn" value={profileDraft.preferredCheckIn} onChange={(event) => updateProfileDraft({ preferredCheckIn: event.target.value })} className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2"><option value="">Choose one</option><option>Daily</option><option>Every few days</option><option>Weekly</option></select>
                 </label>
               </div>
